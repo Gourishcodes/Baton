@@ -1,4 +1,4 @@
-{# Baton Jinja macros - source of truth is docs/design-reference.html #}
+{# Baton Jinja macros - Liquid Glass System #}
 
 {% macro tag(name, is_restricted=false) -%}
 <span class="tag{% if is_restricted %} tag--restricted{% endif %}">{{ name|capitalize }}</span>
@@ -49,7 +49,7 @@
 {% set is_rejected = (dec == 'rejected') %}
 {% set c_id = case_id or (case.id if case is defined and case else (claim.case_id if claim and claim.case_id is defined and claim.case_id else 1)) %}
 
-<article class="claim {{ 'claim--conflict' if is_conflict else basis_class }} {% if is_superseded %}claim--superseded{% endif %} {% if is_rejected %}claim--rejected{% endif %}" role="listitem" id="claim-{{ claim.id }}" {% if is_selected %}aria-selected="true"{% endif %}>
+<article class="claim card-surface {{ 'claim--conflict' if is_conflict else basis_class }} {% if is_superseded %}claim--superseded{% endif %} {% if is_rejected %}claim--rejected{% endif %}" role="listitem" id="claim-{{ claim.id }}" {% if is_selected %}aria-selected="true"{% endif %}>
   <span class="type">{{ claim.type }}</span>
   <div>
     <p class="text">{{ claim.decision.edited_text if (claim.decision and claim.decision.edited_text) else claim.text }}</p>

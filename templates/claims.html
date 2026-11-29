@@ -5,60 +5,128 @@
 
 {% block content %}
 <div id="ledger-container" class="{% if drawer_open %}main-with-drawer{% endif %}">
-  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:var(--s6);margin:var(--s6) 0 var(--s4);flex-wrap:wrap">
-    <div>
-      <h1 class="h1">Claims</h1>
-      <p class="meta" style="margin:var(--s1) 0 0">
-        {% if role == 'successor' %}
-        The server drew these bars. The text behind them was never sent.
-        {% elif role in ['lead', 'approver'] %}
-        {% if is_demo or (principal and principal.is_demo) %}
-        Switch to Successor to see what they see.
-        {% else %}
-        Every claim shows how we know it. Nothing here is shared until the approver approves it.
-        {% endif %}
-        {% else %}
-        Every claim shows how we know it. Nothing here is shared until the approver approves it.
-        {% endif %}
-      </p>
-    </div>
-    <div class="legend" aria-label="How to read the bar on the left of each claim">
-      <span class="basis basis--sourced"><span class="swatch swatch--sourced"></span>Sourced</span>
-      <span class="basis basis--attested"><span class="swatch swatch--attested"></span>Attested</span>
-      <span class="basis basis--inferred"><span class="swatch swatch--inferred"></span>Inferred</span>
-      <span class="basis basis--conflict"><span class="swatch swatch--conflict"></span>Conflict</span>
-      <span class="basis basis--unknown"><span class="swatch swatch--unknown"></span>Unknown</span>
-    </div>
-  </div>
 
   {% if is_seeded_demo %}
-  <div class="banner" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s4);gap:var(--s3)">
-    <span>Demo case seeded: 28 sourced claims approved by {{ case.approver or 'Divya Menon' }} (seeded). Inferred claims, conflicts, and gaps remain pending for review.</span>
-    <form method="post" action="/demo/reset">
-      <button type="submit" class="btn btn--quiet" style="font-size:12px;padding:2px 8px;height:24px;white-space:nowrap">Reset demo</button>
-    </form>
+  <div class="demo-strip" id="demo-strip">
+    <span class="demo-strip-text">Demo seeded: 28 sourced claims approved by {{ case.approver or 'Divya Menon' }}. Inferred, conflicts &amp; gaps pending.</span>
+    <div class="demo-strip-actions">
+      <form method="post" action="/demo/reset" style="display:inline">
+        <button type="submit" class="btn btn--quiet demo-reset-btn">Reset</button>
+      </form>
+      <button type="button" class="demo-dismiss-btn" id="demo-dismiss-btn" aria-label="Dismiss demo notice" title="Dismiss">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
   </div>
   {% endif %}
 
+  <header class="hero-header-compact">
+    <h1 class="h1">Claims</h1>
+    <p class="hero-subtitle">
+      {% if role == 'successor' %}
+      The server drew these bars. The text behind them was never sent.
+      {% elif role in ['lead', 'approver'] %}
+      {% if is_demo or (principal and principal.is_demo) %}
+      Switch to Successor to see what they see.
+      {% else %}
+      Every claim shows how we know it. Nothing here is shared until the approver approves it.
+      {% endif %}
+      {% else %}
+      Every claim shows how we know it. Nothing here is shared until the approver approves it.
+      {% endif %}
+    </p>
+  </header>
+
   {% if not counts.has_run %}
-  <div class="banner" style="margin-top:var(--s4)">
+  <div class="banner" style="margin-top:var(--s3)">
     Nothing has been extracted yet. Build the handover from the Sources page.
   </div>
   {% else %}
   {% if case and case.id != 1 %}
-  <div class="banner" style="margin-bottom:var(--s4)">
+  <div class="banner" style="margin-bottom:var(--s3)">
     No accuracy figure exists for this case. Every claim is citation-checked by code and starts Pending.
   </div>
   {% endif %}
-  <div class="filters" role="group" aria-label="Filter claims" style="margin-bottom:var(--s4)">
-    <button class="filter" aria-pressed="{{ 'true' if (not current_filter and not needs_review) else 'false' }}" hx-get="/case/{{ case.id }}/claims" hx-target="#ledger-content" hx-push-url="true">All <span class="num">{{ filter_counts.all }}</span></button>
-    <button class="filter" aria-pressed="{{ 'true' if needs_review else 'false' }}" hx-get="/case/{{ case.id }}/claims?needs_review=1" hx-target="#ledger-content" hx-push-url="true">Needs review <span class="num">{{ filter_counts.needs_review }}</span></button>
-    <button class="filter" aria-pressed="{{ 'true' if current_filter == 'Decision' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=Decision" hx-target="#ledger-content" hx-push-url="true">Decision <span class="num">{{ filter_counts.Decision }}</span></button>
-    <button class="filter" aria-pressed="{{ 'true' if current_filter == 'Owner' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=Owner" hx-target="#ledger-content" hx-push-url="true">Owner <span class="num">{{ filter_counts.Owner }}</span></button>
-    <button class="filter" aria-pressed="{{ 'true' if current_filter == 'Risk' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=Risk" hx-target="#ledger-content" hx-push-url="true">Risk <span class="num">{{ filter_counts.Risk }}</span></button>
-    <button class="filter" aria-pressed="{{ 'true' if current_filter == 'Dependency' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=Dependency" hx-target="#ledger-content" hx-push-url="true">Dependency <span class="num">{{ filter_counts.Dependency }}</span></button>
-    <button class="filter" aria-pressed="{{ 'true' if current_filter == 'OpenQuestion' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=OpenQuestion" hx-target="#ledger-content" hx-push-url="true">Open question <span class="num">{{ filter_counts.OpenQuestion }}</span></button>
-    <button class="filter" aria-pressed="{{ 'true' if current_filter == 'NextAction' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=NextAction" hx-target="#ledger-content" hx-push-url="true">Next action <span class="num">{{ filter_counts.NextAction }}</span></button>
+
+  {% set ns = namespace(all=0, sourced=0, attested=0, inferred=0, conflict=0, unknown=0) %}
+  {% for item in claims %}
+    {% if item.visible %}
+      {% set ns.all = ns.all + 1 %}
+      {% if item.flags.get('conflict_with') %}
+        {% set ns.conflict = ns.conflict + 1 %}
+      {% elif item.basis == 'sourced' %}
+        {% set ns.sourced = ns.sourced + 1 %}
+      {% elif item.basis == 'attested' %}
+        {% set ns.attested = ns.attested + 1 %}
+      {% elif item.basis == 'inferred' %}
+        {% set ns.inferred = ns.inferred + 1 %}
+      {% else %}
+        {% set ns.unknown = ns.unknown + 1 %}
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+
+  <!-- Single Control Row: Evidence-Basis Segmented Bar (with scroll cues on phone) + Needs review + Type Menu -->
+  <div class="claims-controls">
+    <div class="basis-scroll-wrap" id="basis-scroll-wrap">
+      <button type="button" class="basis-scroll-cue basis-scroll-cue--left" id="basis-cue-left" aria-label="Scroll evidence filters left" hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <div class="filters-segmented" id="basis-filter-bar" role="radiogroup" aria-label="Filter claims by evidence basis">
+        <button type="button" class="basis-btn active" role="radio" aria-checked="true" data-basis="all">
+          <span>All</span>
+          <span class="num" data-basis-count="all">{{ ns.all }}</span>
+        </button>
+        <button type="button" class="basis-btn basis--sourced" role="radio" aria-checked="false" data-basis="sourced">
+          <span class="swatch swatch--sourced"></span>
+          <span>Sourced</span>
+          <span class="num" data-basis-count="sourced">{{ ns.sourced }}</span>
+        </button>
+        <button type="button" class="basis-btn basis--attested" role="radio" aria-checked="false" data-basis="attested">
+          <span class="swatch swatch--attested"></span>
+          <span>Attested</span>
+          <span class="num" data-basis-count="attested">{{ ns.attested }}</span>
+        </button>
+        <button type="button" class="basis-btn basis--inferred" role="radio" aria-checked="false" data-basis="inferred">
+          <span class="swatch swatch--inferred"></span>
+          <span>Inferred</span>
+          <span class="num" data-basis-count="inferred">{{ ns.inferred }}</span>
+        </button>
+        <button type="button" class="basis-btn basis--conflict" role="radio" aria-checked="false" data-basis="conflict">
+          <span class="swatch swatch--conflict"></span>
+          <span>Conflict</span>
+          <span class="num" data-basis-count="conflict">{{ ns.conflict }}</span>
+        </button>
+        <button type="button" class="basis-btn basis--unknown" role="radio" aria-checked="false" data-basis="unknown">
+          <span class="swatch swatch--unknown"></span>
+          <span>Unknown</span>
+          <span class="num" data-basis-count="unknown">{{ ns.unknown }}</span>
+        </button>
+      </div>
+      <button type="button" class="basis-scroll-cue basis-scroll-cue--right" id="basis-cue-right" aria-label="Scroll evidence filters right" hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+
+    <div class="filters compact-filters">
+      <button type="button" class="filter needs-review-chip" aria-pressed="{{ 'true' if needs_review else 'false' }}" hx-get="/case/{{ case.id }}/claims{{ '' if needs_review else '?needs_review=1' }}" hx-target="#ledger-content" hx-push-url="true">Needs review <span class="num">{{ filter_counts.needs_review }}</span></button>
+      <div class="type-menu" id="type-menu">
+        <button type="button" class="type-menu-trigger" id="type-menu-trigger" aria-haspopup="menu" aria-expanded="false">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+          <span id="type-menu-label">Type: {{ current_filter or 'All' }}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="type-menu-popover" id="type-menu-popover" role="menu" aria-label="Filter by claim type" hidden>
+          <button class="type-menu-item" role="menuitemradio" aria-pressed="{{ 'true' if (not current_filter and not needs_review) else 'false' }}" hx-get="/case/{{ case.id }}/claims" hx-target="#ledger-content" hx-push-url="true" data-type-label="All">All <span class="num">{{ filter_counts.all }}</span></button>
+          <button class="type-menu-item" role="menuitemradio" aria-pressed="{{ 'true' if current_filter == 'Decision' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=Decision" hx-target="#ledger-content" hx-push-url="true" data-type-label="Decision">Decision <span class="num">{{ filter_counts.Decision }}</span></button>
+          <button class="type-menu-item" role="menuitemradio" aria-pressed="{{ 'true' if current_filter == 'Owner' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=Owner" hx-target="#ledger-content" hx-push-url="true" data-type-label="Owner">Owner <span class="num">{{ filter_counts.Owner }}</span></button>
+          <button class="type-menu-item" role="menuitemradio" aria-pressed="{{ 'true' if current_filter == 'Risk' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=Risk" hx-target="#ledger-content" hx-push-url="true" data-type-label="Risk">Risk <span class="num">{{ filter_counts.Risk }}</span></button>
+          <button class="type-menu-item" role="menuitemradio" aria-pressed="{{ 'true' if current_filter == 'Dependency' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=Dependency" hx-target="#ledger-content" hx-push-url="true" data-type-label="Dependency">Dependency <span class="num">{{ filter_counts.Dependency }}</span></button>
+          <button class="type-menu-item" role="menuitemradio" aria-pressed="{{ 'true' if current_filter == 'OpenQuestion' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=OpenQuestion" hx-target="#ledger-content" hx-push-url="true" data-type-label="Open question">Open question <span class="num">{{ filter_counts.OpenQuestion }}</span></button>
+          <button class="type-menu-item" role="menuitemradio" aria-pressed="{{ 'true' if current_filter == 'NextAction' else 'false' }}" hx-get="/case/{{ case.id }}/claims?type=NextAction" hx-target="#ledger-content" hx-push-url="true" data-type-label="Next action">Next action <span class="num">{{ filter_counts.NextAction }}</span></button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="ledger-content">
@@ -71,14 +139,19 @@
         {% endif %}
       {% endfor %}
     </div>
+    <p class="meta-readable empty-basis-msg" id="empty-basis-msg" hidden>No claims with this evidence basis.</p>
 
     {% if restricted_count > 0 %}
-    <p class="meta" style="margin-top:var(--s3)">{{ restricted_count }} items are outside your clearance. Ask the approver, {{ case.approver or 'Divya Menon' }}.</p>
+    <div class="ledger-footer-surface">
+      <p class="meta-readable">{{ restricted_count }} items are outside your clearance. Ask the approver, {{ case.approver or 'Divya Menon' }}.</p>
+    </div>
     {% endif %}
   </div>
 
   {% if role in ['lead', 'approver'] %}
-  <p class="kbdhint"><kbd>J</kbd> <kbd>K</kbd> move &nbsp; <kbd>A</kbd> approve &nbsp; <kbd>E</kbd> edit &nbsp; <kbd>R</kbd> reject &nbsp; <kbd>Enter</kbd> open source</p>
+  <div class="kbdhint-surface">
+    <p class="kbdhint"><kbd>J</kbd> <kbd>K</kbd> move &nbsp; <kbd>A</kbd> approve &nbsp; <kbd>E</kbd> edit &nbsp; <kbd>R</kbd> reject &nbsp; <kbd>Enter</kbd> open source</p>
+  </div>
   {% endif %}
   {% endif %}
 </div>

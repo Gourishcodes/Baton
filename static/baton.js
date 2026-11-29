@@ -1,19 +1,812 @@
-// Baton keyboard navigation and drawer centering
-function scrollCitedToCenter() {
-  const d = document.getElementById('drawer'), c = d?.querySelector('.srcline--cited');
-  if (d && c) {
-    const h = d.querySelector('header')?.offsetHeight || 0;
-    d.scrollTop += c.getBoundingClientRect().top - (d.getBoundingClientRect().top + h) - ((d.clientHeight - h) / 2) + (c.clientHeight / 2);
+// Baton Liquid Glass Client Layer
+import { createGlass, createSpring, reducedMotion } from './vendor/liquid-glass.js';
+
+const reducedTransparency =
+  typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-transparency: reduce)') : { matches: false };
+
+// Track active glass instances by owner container so HTMX swaps and removals clean up cleanly
+const activeInstances = new Map();
+const patternCSurfaces = new Set();
+let syncFrame = 0;
+
+function registerInstance(scopeKey, destroyFn) {
+  if (!activeInstances.has(scopeKey)) activeInstances.set(scopeKey, new Set());
+  activeInstances.get(scopeKey).add(destroyFn);
+}
+
+function destroyScope(scopeKey) {
+  const set = activeInstances.get(scopeKey);
+  if (!set) return;
+  for (const fn of set) {
+    try { fn(); } catch (e) {}
+  }
+  set.clear();
+}
+
+// 1. Batched Wallpaper Alignment Sync (Pattern C)
+function syncAllBackdropCopies() {
+  syncFrame = 0;
+  const wp = document.getElementById('baton-wallpaper');
+  if (!wp) return;
+  const sr = wp.getBoundingClientRect();
+  if (!sr.width || !sr.height) return;
+
+  const entries = [];
+  for (const s of patternCSurfaces) {
+    if (!s.host.isConnected) continue;
+    const lr = s.layer.getBoundingClientRect();
+    entries.push({ s, lr });
+  }
+  for (const { s, lr } of entries) {
+    const dx = sr.left - lr.left;
+    const dy = sr.top - lr.top;
+    const key = `${sr.width}|${sr.height}|${dx.toFixed(1)}|${dy.toFixed(1)}|${wp.src}`;
+    if (key === s.lastAlignKey) continue;
+    s.lastAlignKey = key;
+    if (s.copy.src !== wp.src) s.copy.src = wp.src;
+    s.copy.style.width = `${sr.width}px`;
+    s.copy.style.height = `${sr.height}px`;
+    s.copy.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
   }
 }
-document.addEventListener('DOMContentLoaded', scrollCitedToCenter);
-window.addEventListener('load', scrollCitedToCenter);
-document.addEventListener('htmx:afterSwap', () => setTimeout(scrollCitedToCenter, 10));
 
-document.addEventListener('DOMContentLoaded', () => {
-  if (document.body.dataset.role !== 'lead') return;
+function scheduleBackdropSync() {
+  if (syncFrame) return;
+  syncFrame = requestAnimationFrame(syncAllBackdropCopies);
+}
+
+window.addEventListener('scroll', scheduleBackdropSync, { capture: true, passive: true });
+window.addEventListener('resize', scheduleBackdropSync);
+
+// Pattern C: Glass surface with exact aligned copy of #baton-wallpaper
+function mountPatternC(host, opts = {}, scopeKey = 'shell') {
+  if (!host || reducedTransparency.matches) return null;
+  const wp = document.getElementById('baton-wallpaper');
+  if (!wp) return null;
+
+  // Clean up any previous stage on this host
+  host.querySelector(':scope > .lg-c-stage')?.remove();
+
+  const stage = document.createElement('span');
+  stage.className = 'lg-c-stage';
+  stage.setAttribute('aria-hidden', 'true');
+
+  const layer = document.createElement('span');
+  layer.className = 'lg-c-layer';
+
+  const copy = document.createElement('img');
+  copy.className = 'lg-c-copy';
+  copy.src = wp.src;
+  copy.alt = '';
+  copy.loading = 'eager';
+
+  const tint = document.createElement('span');
+  tint.className = 'lg-c-tint';
+
+  layer.appendChild(copy);
+  stage.append(layer, tint);
+  host.prepend(stage);
+  host.classList.add('has-lg-glass');
+
+  const glass = createGlass(layer, {
+    fit: true,
+    clip: true,
+    radius: opts.radius ?? 16,
+    refraction: opts.refraction ?? 24,
+    bezel: opts.bezel ?? 0.35,
+    curvature: opts.curvature ?? 4,
+    chroma: opts.chroma ?? 0.14,
+    blur: opts.blur ?? 1.5,
+    specular: opts.specular ?? 0.62,
+    specularWidth: opts.specularWidth ?? 2,
+  });
+
+  const surface = { host, layer, copy, lastAlignKey: '' };
+  patternCSurfaces.add(surface);
+
+  const ro = new ResizeObserver(() => scheduleBackdropSync());
+  ro.observe(host);
+  if (!wp.complete) wp.addEventListener('load', scheduleBackdropSync, { once: true });
+  scheduleBackdropSync();
+
+  const destroy = () => {
+    patternCSurfaces.delete(surface);
+    ro.disconnect();
+    glass.destroy();
+    stage.remove();
+    host.classList.remove('has-lg-glass');
+  };
+  registerInstance(scopeKey, destroy);
+  return destroy;
+}
+
+// Pattern B: Liquid selection indicator with spring motion
+function mountPatternB(container, itemSelector, activeSelector, opts = {}, scopeKey = 'shell') {
+  if (!container || reducedTransparency.matches) return null;
+  const items = Array.from(container.querySelectorAll(itemSelector));
+  if (!items.length) return null;
+
+  container.querySelector(':scope > .lg-b-shadow')?.remove();
+  container.querySelector(':scope > .lg-b-refract')?.remove();
+
+  const shadow = document.createElement('span');
+  shadow.className = 'lg-b-shadow';
+  shadow.setAttribute('aria-hidden', 'true');
+
+  const refract = document.createElement('span');
+  refract.className = 'lg-b-refract';
+  refract.setAttribute('aria-hidden', 'true');
+
+  // Build structural mirror inside .lg-b-refract using non-interactive <span> elements
+  // so Playwright locators and assistive tech only ever see the real native controls underneath
+  const sanitizeClone = (el) => {
+    const isInteractive = el.tagName === 'BUTTON' || el.tagName === 'A';
+    const node = isInteractive ? document.createElement('span') : el.cloneNode(false);
+    if (isInteractive && el.className) node.className = el.className;
+    if (!isInteractive) {
+      node.removeAttribute('id');
+      node.removeAttribute('name');
+      node.removeAttribute('role');
+      node.removeAttribute('aria-checked');
+      node.removeAttribute('aria-current');
+      node.removeAttribute('aria-pressed');
+    }
+    for (const ch of el.childNodes) {
+      if (ch.nodeType === 1) node.appendChild(sanitizeClone(ch));
+      else if (ch.nodeType === 3) node.appendChild(document.createTextNode(ch.textContent));
+    }
+    return node;
+  };
+
+  for (const child of container.children) {
+    if (child.classList.contains('lg-c-stage')) continue;
+    refract.appendChild(sanitizeClone(child));
+  }
+
+  container.append(shadow, refract);
+  container.classList.add('has-lg-b');
+
+  const vertical = !!opts.vertical;
+  if (!vertical && container.scrollWidth > container.clientWidth) {
+    refract.style.width = `${container.scrollWidth}px`;
+    refract.style.right = 'auto';
+  }
+  const radius = opts.radius ?? 10;
+  const glass = createGlass(refract, {
+    clip: true,
+    refraction: opts.refraction ?? 6,
+    bezel: opts.bezel ?? 0.42,
+    curvature: opts.curvature ?? 4,
+    chroma: opts.chroma ?? 0.14,
+    specular: opts.specular ?? 0.65,
+    specularWidth: opts.specularWidth ?? 1.5,
+  });
+
+  let activeEl = container.querySelector(activeSelector) || items[0];
+  const rectOf = (el) => ({
+    x: el.offsetLeft,
+    y: el.offsetTop,
+    w: el.offsetWidth,
+    h: el.offsetHeight,
+  });
+
+  let cur = rectOf(activeEl);
+  // Restore previous vertical position on page navigation if stored
+  if (vertical && opts.storageKey) {
+    try {
+      const prev = sessionStorage.getItem(opts.storageKey);
+      if (prev) {
+        const parsed = JSON.parse(prev);
+        if (typeof parsed.y === 'number' && parsed.h > 0) {
+          cur = { ...cur, y: parsed.y, h: parsed.h };
+        }
+      }
+    } catch (e) {}
+  }
+
+  let vx = 0;
+  let vy = 0;
+  const render = () => {
+    const stretchX = vertical ? 0 : Math.min(8, Math.abs(vx) * 0.015);
+    const stretchY = vertical ? Math.min(6, Math.abs(vy) * 0.015) : 0;
+    const x = cur.x - stretchX / 2;
+    const y = cur.y - stretchY / 2;
+    const w = Math.max(4, cur.w + stretchX);
+    const h = Math.max(4, cur.h + stretchY);
+    const r = Math.min(radius, w / 2, h / 2);
+
+    glass.update({ x, y, width: w, height: h, radius: r });
+    shadow.style.width = `${w}px`;
+    shadow.style.height = `${h}px`;
+    shadow.style.borderRadius = `${r}px`;
+    shadow.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  };
+
+  const springCfg = { stiffness: 480, damping: 32 };
+  const xs = createSpring(cur.x, (v, vel) => { cur.x = v; vx = vel; render(); }, springCfg);
+  const ys = createSpring(cur.y, (v, vel) => { cur.y = v; vy = vel; render(); }, springCfg);
+  const ws = createSpring(cur.w, (v) => { cur.w = v; render(); }, springCfg);
+  const hs = createSpring(cur.h, (v) => { cur.h = v; render(); }, springCfg);
+
+  const moveTo = (el, immediate = false) => {
+    if (!el) return;
+    activeEl = el;
+    const r = rectOf(el);
+    if (!r.w || !r.h) return;
+    xs.set(r.x, { immediate });
+    ys.set(r.y, { immediate });
+    ws.set(r.w, { immediate });
+    hs.set(r.h, { immediate });
+  };
+
+  // Start from previous stored nav item and spring to current active item
+  const targetRect = rectOf(activeEl);
+  if (vertical && opts.storageKey && cur.y !== targetRect.y) {
+    render();
+    requestAnimationFrame(() => moveTo(activeEl, false));
+  } else {
+    moveTo(activeEl, true);
+  }
+
+  if (vertical && opts.storageKey) {
+    items.forEach((item) => {
+      item.addEventListener('pointerdown', () => {
+        try {
+          const r = rectOf(activeEl);
+          sessionStorage.setItem(opts.storageKey, JSON.stringify({ y: r.y, h: r.h }));
+        } catch (e) {}
+      });
+    });
+  }
+
+  const ro = new ResizeObserver(() => {
+    if (!vertical) {
+      if (container.scrollWidth > container.clientWidth) {
+        refract.style.width = `${container.scrollWidth}px`;
+        refract.style.right = 'auto';
+      } else {
+        refract.style.width = '';
+        refract.style.right = '';
+      }
+    }
+    moveTo(activeEl, true);
+  });
+  ro.observe(container);
+
+  const destroy = () => {
+    ro.disconnect();
+    xs.stop(); ys.stop(); ws.stop(); hs.stop();
+    glass.destroy();
+    shadow.remove();
+    refract.remove();
+    container.classList.remove('has-lg-b');
+  };
+  registerInstance(scopeKey, destroy);
+  return { moveTo, destroy };
+}
+
+// Pattern D: Backdrop refraction in Chromium, frosted blur elsewhere
+function mountPatternD(el, opts = {}, scopeKey = 'shell') {
+  if (!el || reducedTransparency.matches) return null;
+  const g = createGlass(el, {
+    mode: 'backdrop',
+    fit: true,
+    radius: opts.radius ?? 0,
+    refraction: opts.refraction ?? 16,
+    bezel: opts.bezel ?? 0.6,
+    curvature: opts.curvature ?? 3.5,
+    chroma: 0,
+    blur: opts.blur ?? 2,
+    specular: opts.specular ?? 0.5,
+    specularWidth: opts.specularWidth ?? 1.5,
+    fallback: 'blur(22px) saturate(180%)',
+  });
+  const destroy = () => g.destroy();
+  registerInstance(scopeKey, destroy);
+  return destroy;
+}
+
+// 2. Scroll Cited Line to Vertical Center
+function scrollCitedToCenter() {
+  const d = document.getElementById('drawer');
+  if (!d) return;
+  const c = d.querySelector('.srcline--cited');
+  if (!c) return;
+  const h = d.querySelector('.drawer-header')?.offsetHeight || d.querySelector('header')?.offsetHeight || 0;
+  const f = d.querySelector('.drawer-footer')?.offsetHeight || d.querySelector('footer')?.offsetHeight || 0;
+  const dr = d.getBoundingClientRect();
+  const cr = c.getBoundingClientRect();
+  const visibleH = d.clientHeight - h - f;
+  const delta = (cr.top - (dr.top + h)) - (visibleH / 2) + (c.clientHeight / 2);
+  d.scrollTop += delta;
+}
+
+// 3. Theme Management with View Transitions & Exact Wallpaper Sync
+function initThemeController() {
+  const themeBtn = document.getElementById('theme-btn');
+  if (!themeBtn || themeBtn.dataset.bound) return;
+  themeBtn.dataset.bound = '1';
+
+  function syncWallpaper(isDark) {
+    const wp = document.getElementById('baton-wallpaper');
+    const nextSrc = isDark ? '/static/baton-wallpaper-dark.webp' : '/static/baton-wallpaper-light.webp';
+    if (wp && !wp.src.endsWith(nextSrc)) {
+      wp.src = nextSrc;
+      for (const s of patternCSurfaces) {
+        s.lastAlignKey = '';
+      }
+      scheduleBackdropSync();
+    }
+  }
+
+  function applyTheme(theme, clickEvent) {
+    const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+    const updateDOM = () => {
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      syncWallpaper(isDark);
+      try {
+        localStorage.setItem('theme', theme);
+      } catch (e) {}
+    };
+
+    if (clickEvent && document.startViewTransition && !reducedMotion.matches) {
+      const x = clickEvent.clientX;
+      const y = clickEvent.clientY;
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+
+      const transition = document.startViewTransition(() => updateDOM());
+      transition.ready.then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 380,
+            easing: 'cubic-bezier(0.2, 0, 0, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      });
+    } else {
+      updateDOM();
+    }
+  }
+
+  themeBtn.addEventListener('click', (e) => {
+    let current = 'system';
+    try {
+      current = localStorage.getItem('theme') || 'system';
+    } catch (e) {}
+
+    let next = 'dark';
+    if (current === 'system') {
+      const isSystemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      next = isSystemDark ? 'light' : 'dark';
+    } else if (current === 'dark') {
+      next = 'light';
+    } else {
+      next = 'dark';
+    }
+
+    applyTheme(next, e);
+  });
+}
+
+// 4. Platform Shortcut Label + Command Palette
+function initCommandPalette() {
+  const kbd = document.getElementById('cmd-kbd');
+  if (kbd) {
+    const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+    kbd.textContent = isMac ? '\u2318K' : 'Ctrl K';
+  }
+
+  const dialog = document.getElementById('cmd-palette');
+  const trigger = document.getElementById('cmd-trigger');
+  const input = document.getElementById('cmd-input');
+  const list = document.getElementById('cmd-list');
+  if (!dialog || !list || dialog.dataset.bound) return;
+  dialog.dataset.bound = '1';
+
+  let selectedIdx = 0;
+  const getNavLinks = () =>
+    Array.from(document.querySelectorAll('#sidebar-nav .nav-item a')).map((a) => ({
+      label: a.childNodes[0]?.textContent?.trim() || a.textContent.trim(),
+      href: a.getAttribute('href'),
+      badge: a.querySelector('.num')?.textContent?.trim() || '',
+    }));
+
+  function renderList(query = '') {
+    const q = query.trim().toLowerCase();
+    const items = getNavLinks().filter((it) => !q || it.label.toLowerCase().includes(q));
+    list.innerHTML = '';
+    selectedIdx = Math.min(selectedIdx, Math.max(0, items.length - 1));
+    items.forEach((it, idx) => {
+      const a = document.createElement('a');
+      a.className = 'cmd-item';
+      a.href = it.href;
+      a.setAttribute('role', 'option');
+      a.setAttribute('aria-selected', idx === selectedIdx ? 'true' : 'false');
+      a.innerHTML = `<span>${it.label}</span>${it.badge ? `<span class="num">${it.badge}</span>` : ''}`;
+      list.appendChild(a);
+    });
+  }
+
+  function openPalette() {
+    if (dialog.open) return;
+    selectedIdx = 0;
+    if (input) input.value = '';
+    renderList('');
+    dialog.showModal();
+    input?.focus();
+  }
+
+  function closePalette() {
+    if (dialog.open) dialog.close();
+  }
+
+  trigger?.addEventListener('click', openPalette);
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) closePalette();
+  });
+
+  input?.addEventListener('input', () => {
+    selectedIdx = 0;
+    renderList(input.value);
+  });
+
+  input?.addEventListener('keydown', (e) => {
+    const items = Array.from(list.querySelectorAll('.cmd-item'));
+    if (!items.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      selectedIdx = (selectedIdx + 1) % items.length;
+      items.forEach((el, i) => el.setAttribute('aria-selected', i === selectedIdx ? 'true' : 'false'));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      selectedIdx = (selectedIdx - 1 + items.length) % items.length;
+      items.forEach((el, i) => el.setAttribute('aria-selected', i === selectedIdx ? 'true' : 'false'));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      items[selectedIdx]?.click();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (dialog.open) closePalette();
+      else openPalette();
+    }
+  });
+
+  window.openCommandPalette = openPalette;
+  window.closeCommandPalette = closePalette;
+}
+
+// 5. Mobile More Sheet
+function initMobileMore() {
+  const btn = document.getElementById('mobile-more-btn');
+  const dialog = document.getElementById('mobile-more-sheet');
+  const closeBtn = document.getElementById('mobile-more-close');
+  const linksEl = document.getElementById('more-links');
+  if (!btn || !dialog || !linksEl || dialog.dataset.bound) return;
+  dialog.dataset.bound = '1';
+
+  btn.addEventListener('click', () => {
+    linksEl.innerHTML = '';
+    document.querySelectorAll('#sidebar-nav .nav-item a').forEach((a) => {
+      const link = document.createElement('a');
+      link.href = a.getAttribute('href');
+      const label = a.childNodes[0]?.textContent?.trim() || a.textContent.trim();
+      const badge = a.querySelector('.num')?.textContent?.trim() || '';
+      link.innerHTML = `<span>${label}</span>${badge ? `<span class="num">${badge}</span>` : ''}`;
+      linksEl.appendChild(link);
+    });
+    dialog.showModal();
+  });
+
+  closeBtn?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+}
+
+// 6. Claims Controls: Basis Filter (Pattern B), Type Menu Popover, Demo Dismiss
+let basisPillCtrl = null;
+
+function updateBasisCountsFromLedger() {
+  const bar = document.getElementById('basis-filter-bar');
+  const ledger = document.querySelector('#ledger-content .ledger');
+  if (!bar || !ledger) return;
+
+  const claims = Array.from(ledger.querySelectorAll('.claim:not(.claim--redacted)'));
+  const counts = { all: claims.length, sourced: 0, attested: 0, inferred: 0, conflict: 0, unknown: 0 };
+  for (const c of claims) {
+    if (c.classList.contains('claim--conflict')) counts.conflict++;
+    else if (c.classList.contains('claim--sourced')) counts.sourced++;
+    else if (c.classList.contains('claim--attested')) counts.attested++;
+    else if (c.classList.contains('claim--inferred')) counts.inferred++;
+    else counts.unknown++;
+  }
+  for (const [k, v] of Object.entries(counts)) {
+    const el = bar.querySelector(`[data-basis-count="${k}"]`);
+    if (el) el.textContent = String(v);
+  }
+}
+
+function initClaimsControls() {
+  // Dismissible demo strip
+  const demoStrip = document.getElementById('demo-strip');
+  const dismissBtn = document.getElementById('demo-dismiss-btn');
+  if (demoStrip) {
+    try {
+      if (sessionStorage.getItem('baton_demo_dismissed') === '1') {
+        demoStrip.style.display = 'none';
+      }
+    } catch (e) {}
+    if (dismissBtn && !dismissBtn.dataset.bound) {
+      dismissBtn.dataset.bound = '1';
+      dismissBtn.addEventListener('click', () => {
+        demoStrip.style.display = 'none';
+        try { sessionStorage.setItem('baton_demo_dismissed', '1'); } catch (e) {}
+      });
+    }
+  }
+
+  // Evidence-basis client-side segmented filter (Pattern C on wrap + Pattern B on scrolling track)
+  const basisWrap = document.getElementById('basis-scroll-wrap');
+  const basisBar = document.getElementById('basis-filter-bar');
+  if (basisBar && !basisBar.dataset.bound) {
+    basisBar.dataset.bound = '1';
+    if (basisWrap) {
+      mountPatternC(basisWrap, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0.12, blur: 1.2, specular: 0.58 }, 'claims-controls');
+      basisBar.style.background = 'transparent';
+    } else {
+      mountPatternC(basisBar, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0.12, blur: 1.2, specular: 0.58 }, 'claims-controls');
+    }
+    basisPillCtrl = mountPatternB(basisBar, '.basis-btn', '.basis-btn.active', { radius: 9, refraction: 7, bezel: 0.42, chroma: 0.16 }, 'claims-controls');
+
+    // Scroll cues for phone horizontal scroll
+    const cueLeft = document.getElementById('basis-cue-left');
+    const cueRight = document.getElementById('basis-cue-right');
+    const updateScrollCues = () => {
+      if (!cueLeft || !cueRight) return;
+      const overflow = basisBar.scrollWidth > basisBar.clientWidth + 2;
+      if (!overflow) {
+        cueLeft.hidden = true;
+        cueRight.hidden = true;
+        basisBar.style.maskImage = '';
+        basisBar.style.webkitMaskImage = '';
+        return;
+      }
+      const atLeft = basisBar.scrollLeft <= 4;
+      const atRight = basisBar.scrollLeft + basisBar.clientWidth >= basisBar.scrollWidth - 4;
+      cueLeft.hidden = atLeft;
+      cueRight.hidden = atRight;
+      const leftFade = atLeft ? 'black 0%' : 'transparent 0%, black 14px';
+      const rightFade = atRight ? 'black 100%' : 'black calc(100% - 14px), transparent 100%';
+      const mask = `linear-gradient(to right, ${leftFade}, ${rightFade})`;
+      basisBar.style.maskImage = mask;
+      basisBar.style.webkitMaskImage = mask;
+    };
+    basisBar.addEventListener('scroll', updateScrollCues, { passive: true });
+    window.addEventListener('resize', updateScrollCues);
+    cueLeft?.addEventListener('click', () => basisBar.scrollBy({ left: -140, behavior: 'smooth' }));
+    cueRight?.addEventListener('click', () => basisBar.scrollBy({ left: 140, behavior: 'smooth' }));
+    requestAnimationFrame(updateScrollCues);
+
+    basisBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('.basis-btn');
+      if (!btn) return;
+      const basis = btn.dataset.basis;
+      basisBar.querySelectorAll('.basis-btn').forEach((b) => {
+        b.classList.remove('active');
+        b.setAttribute('aria-checked', 'false');
+      });
+      btn.classList.add('active');
+      btn.setAttribute('aria-checked', 'true');
+      basisPillCtrl?.moveTo(btn, false);
+      btn.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+
+      const claims = document.querySelectorAll('.ledger .claim');
+      let shownCount = 0;
+      claims.forEach((c) => {
+        const match =
+          basis === 'all' ||
+          (!c.classList.contains('claim--redacted') &&
+            (basis === 'unknown'
+              ? !c.classList.contains('claim--sourced') &&
+                !c.classList.contains('claim--attested') &&
+                !c.classList.contains('claim--inferred') &&
+                !c.classList.contains('claim--conflict')
+              : c.classList.contains(`claim--${basis}`)));
+        c.style.display = match ? '' : 'none';
+        if (match && !c.classList.contains('claim--redacted')) shownCount++;
+      });
+      const emptyMsg = document.getElementById('empty-basis-msg');
+      if (emptyMsg) emptyMsg.hidden = shownCount > 0 || basis === 'all';
+    });
+  }
+
+  // Compact Type Filter Dropdown Menu
+  const trigger = document.getElementById('type-menu-trigger');
+  const popover = document.getElementById('type-menu-popover');
+  const labelEl = document.getElementById('type-menu-label');
+  if (trigger && popover && !trigger.dataset.bound) {
+    trigger.dataset.bound = '1';
+
+    const closeMenu = () => {
+      popover.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = popover.hidden;
+      popover.hidden = !willOpen;
+      trigger.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    popover.addEventListener('click', (e) => {
+      const item = e.target.closest('.type-menu-item');
+      if (!item) return;
+      popover.querySelectorAll('.type-menu-item').forEach((it) => it.setAttribute('aria-pressed', 'false'));
+      item.setAttribute('aria-pressed', 'true');
+      const nrBtn = document.querySelector('.needs-review-chip');
+      if (nrBtn) nrBtn.setAttribute('aria-pressed', 'false');
+      if (labelEl) labelEl.textContent = `Type: ${item.dataset.typeLabel || 'All'}`;
+      closeMenu();
+    });
+
+    const nrBtn = document.querySelector('.needs-review-chip');
+    if (nrBtn && !nrBtn.dataset.bound) {
+      nrBtn.dataset.bound = '1';
+      nrBtn.addEventListener('click', () => {
+        const nextPressed = nrBtn.getAttribute('aria-pressed') !== 'true';
+        nrBtn.setAttribute('aria-pressed', String(nextPressed));
+        if (nextPressed) {
+          popover.querySelectorAll('.type-menu-item').forEach((it) => it.setAttribute('aria-pressed', 'false'));
+          if (labelEl) labelEl.textContent = 'Type: All';
+        }
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!popover.hidden && !e.target.closest('#type-menu')) closeMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !popover.hidden) closeMenu();
+    });
+  }
+}
+
+// 7. Drawer Interactions (Pattern D on header/footer, Esc, drag-to-dismiss, origin growth)
+let lastCiteRect = null;
+document.addEventListener('click', (e) => {
+  const cite = e.target.closest('.cite');
+  if (cite) {
+    lastCiteRect = cite.getBoundingClientRect();
+  }
+});
+
+function closeDrawer() {
+  destroyScope('drawer');
+  const d = document.getElementById('drawer');
+  if (d) d.remove();
+  document.getElementById('ledger-container')?.classList.remove('main-with-drawer');
+}
+
+function initDrawerInteractions() {
+  destroyScope('drawer');
+  const drawer = document.getElementById('drawer');
+  if (!drawer || !drawer.querySelector('.drawer-header, header')) return;
+
+  // Apply Pattern D glass ONLY to header and footer (body stays >=96% opaque)
+  const header = drawer.querySelector('.drawer-header') || drawer.querySelector('header');
+  const footer = drawer.querySelector('.drawer-footer') || drawer.querySelector('footer');
+  if (header) mountPatternD(header, { radius: 0, refraction: 16, bezel: 0.7, blur: 2, specular: 0.45 }, 'drawer');
+  if (footer) mountPatternD(footer, { radius: 0, refraction: 16, bezel: 0.7, blur: 2, specular: 0.45 }, 'drawer');
+
+  // Anchor opening transform-origin near the clicked citation if available
+  if (lastCiteRect && !reducedMotion.matches) {
+    const dr = drawer.getBoundingClientRect();
+    const ox = Math.max(0, Math.min(dr.width, lastCiteRect.left - dr.left + lastCiteRect.width / 2));
+    const oy = Math.max(0, Math.min(dr.height, lastCiteRect.top - dr.top + lastCiteRect.height / 2));
+    drawer.style.transformOrigin = `${ox}px ${oy}px`;
+    lastCiteRect = null;
+  }
+
+  if (!drawer.dataset.bound) {
+    drawer.dataset.bound = '1';
+
+    if (header) {
+      let startY = 0, startX = 0, currentY = 0, currentX = 0, isDragging = false;
+      let lastTime = 0, velocityY = 0, velocityX = 0;
+
+      header.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        isDragging = true;
+        startY = e.clientY;
+        startX = e.clientX;
+        currentY = startY;
+        currentX = startX;
+        lastTime = performance.now();
+        header.setPointerCapture(e.pointerId);
+      });
+
+      header.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const now = performance.now();
+        const dt = now - lastTime;
+        if (dt > 0) {
+          velocityY = (e.clientY - currentY) / dt;
+          velocityX = (e.clientX - currentX) / dt;
+        }
+        currentY = e.clientY;
+        currentX = e.clientX;
+        lastTime = now;
+
+        if (window.innerWidth <= 899) {
+          const dy = Math.max(0, currentY - startY);
+          drawer.style.transform = `translateY(${dy}px)`;
+        } else {
+          const dx = Math.max(0, currentX - startX);
+          drawer.style.transform = `translateX(${dx}px)`;
+        }
+      });
+
+      const endDrag = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (window.innerWidth <= 899) {
+          const dy = currentY - startY;
+          if (dy > 110 || velocityY > 0.5) closeDrawer();
+          else {
+            drawer.style.transition = 'transform 200ms ease';
+            drawer.style.transform = '';
+            setTimeout(() => { drawer.style.transition = ''; }, 200);
+          }
+        } else {
+          const dx = currentX - startX;
+          if (dx > 100 || velocityX > 0.5) closeDrawer();
+          else {
+            drawer.style.transition = 'transform 200ms ease';
+            drawer.style.transform = '';
+            setTimeout(() => { drawer.style.transition = ''; }, 200);
+          }
+        }
+      };
+
+      header.addEventListener('pointerup', endDrag);
+      header.addEventListener('pointercancel', endDrag);
+    }
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const cmd = document.getElementById('cmd-palette');
+    if (cmd && cmd.open) return;
+    if (document.getElementById('drawer')?.querySelector('.drawer-header, header')) {
+      closeDrawer();
+    }
+  }
+});
+
+// 8. Keyboard Shortcuts for Claims Triage (J/K/A/E/R/Enter)
+let kbdBound = false;
+function initKeyboardTriage() {
+  if (kbdBound) return;
+  kbdBound = true;
   let selectedIndex = 0;
-  const getClaims = () => Array.from(document.querySelectorAll('.ledger .claim:not(.claim--redacted)'));
+  const getClaims = () => Array.from(document.querySelectorAll('.ledger .claim:not(.claim--redacted)')).filter((c) => c.style.display !== 'none');
 
   function selectClaim(index) {
     const claims = getClaims();
@@ -21,15 +814,20 @@ document.addEventListener('DOMContentLoaded', () => {
     selectedIndex = Math.max(0, Math.min(index, claims.length - 1));
     claims.forEach((c, i) => {
       c.setAttribute('aria-selected', i === selectedIndex ? 'true' : 'false');
-      if (i === selectedIndex) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (i === selectedIndex) {
+        c.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+      }
     });
   }
 
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    if (document.getElementById('cmd-palette')?.open) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     const claims = getClaims();
     if (!claims.length) return;
     const current = claims[selectedIndex];
+
     if (e.key === 'j' || e.key === 'J') {
       selectClaim(selectedIndex + 1);
     } else if (e.key === 'k' || e.key === 'K') {
@@ -47,5 +845,157 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  selectClaim(0);
+  if (!document.querySelector('.ledger .claim[aria-selected="true"]')) {
+    selectClaim(0);
+  }
+}
+
+// 9. Mount Shell Glass Layers
+function initShellGlass() {
+  destroyScope('shell');
+
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar) {
+    mountPatternC(sidebar, {
+      radius: 22,
+      refraction: 30,
+      bezel: 0.30,
+      curvature: 4,
+      chroma: 0.16,
+      blur: 1.5,
+      specular: 0.72,
+      specularWidth: 2,
+    }, 'shell');
+  }
+
+  const sidebarNav = document.getElementById('sidebar-nav');
+  if (sidebarNav) {
+    mountPatternB(sidebarNav, '.nav-item', '.nav-item.active', {
+      vertical: true,
+      radius: 12,
+      refraction: 8,
+      bezel: 0.45,
+      chroma: 0.14,
+      specular: 0.65,
+      storageKey: 'baton_prev_nav',
+    }, 'shell');
+  }
+
+  const toolbar = document.getElementById('toolbar');
+  if (toolbar) {
+    mountPatternC(toolbar, {
+      radius: 16,
+      refraction: 22,
+      bezel: 0.85,
+      curvature: 3,
+      chroma: 0.14,
+      blur: 1.5,
+      specular: 0.65,
+      specularWidth: 2,
+    }, 'shell');
+  }
+
+  const personaSwitch = document.getElementById('persona-switch');
+  if (personaSwitch) {
+    mountPatternB(personaSwitch, 'button', 'button[aria-checked="true"]', {
+      radius: 6,
+      refraction: 6,
+      bezel: 0.45,
+      chroma: 0.16,
+    }, 'shell');
+  }
+
+  const mobileTabBar = document.getElementById('mobile-tab-bar');
+  if (mobileTabBar) {
+    mountPatternC(mobileTabBar, {
+      radius: 16,
+      refraction: 22,
+      bezel: 0.75,
+      curvature: 3.5,
+      chroma: 0.14,
+      blur: 1.5,
+      specular: 0.65,
+      specularWidth: 2,
+    }, 'shell');
+  }
+}
+
+// 5b. Account Menu Popover
+function initAccountMenu() {
+  const btn = document.getElementById('account-menu-btn');
+  const popover = document.getElementById('account-popover');
+  if (!btn || !popover || btn.dataset.bound) return;
+  btn.dataset.bound = '1';
+
+  const closeMenu = () => {
+    popover.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+  };
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = popover.hidden;
+    popover.hidden = !willOpen;
+    btn.setAttribute('aria-expanded', String(willOpen));
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!popover.hidden && !e.target.closest('#account-menu')) closeMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !popover.hidden) closeMenu();
+  });
+}
+
+function setupAll() {
+  initThemeController();
+  initCommandPalette();
+  initAccountMenu();
+  initMobileMore();
+  initShellGlass();
+  initClaimsControls();
+  initDrawerInteractions();
+  scrollCitedToCenter();
+  initKeyboardTriage();
+}
+
+// Globals for inline handlers
+window.closeDrawer = closeDrawer;
+window.initDrawerInteractions = initDrawerInteractions;
+window.scrollCitedToCenter = scrollCitedToCenter;
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', setupAll);
+} else {
+  setupAll();
+}
+window.addEventListener('load', () => {
+  scheduleBackdropSync();
+  scrollCitedToCenter();
+});
+
+// HTMX Lifecycle: tear down glass filters/observers before swaps, re-create after swaps
+document.addEventListener('htmx:beforeSwap', (e) => {
+  const target = e.detail?.target;
+  if (!target) return;
+  if (target.id === 'drawer-slot' || target.id === 'drawer') {
+    destroyScope('drawer');
+  }
+});
+
+document.addEventListener('htmx:afterSwap', (e) => {
+  const target = e.detail?.target;
+  if (target && (target.id === 'ledger-content' || target.closest('#ledger-content'))) {
+    updateBasisCountsFromLedger();
+    // Reset basis filter to All when server returns filtered slice
+    const allBtn = document.querySelector('#basis-filter-bar .basis-btn[data-basis="all"]');
+    if (allBtn && !allBtn.classList.contains('active')) {
+      allBtn.click();
+    }
+  }
+  setTimeout(() => {
+    initDrawerInteractions();
+    scrollCitedToCenter();
+    scheduleBackdropSync();
+  }, 20);
 });

@@ -4,70 +4,237 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Baton{% endblock %}</title>
+<script type="text/javascript">
+  (function() {
+    try {
+      var saved = localStorage.getItem('theme') || 'system';
+      var isDark = saved === 'dark' || (saved === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    } catch(e) {}
+  })();
+</script>
 <link rel="stylesheet" href="/static/baton.css">
-<script src="/static/vendor/htmx.min.js"></script>
-<script src="/static/baton.js"></script>
+<script type="text/javascript" src="/static/vendor/htmx.min.js"></script>
+<script type="module" src="/static/baton.js"></script>
 </head>
 <body data-role="{{ role or 'lead' }}">
+<img id="baton-wallpaper" class="baton-wallpaper" src="/static/baton-wallpaper-light.webp" alt="" aria-hidden="true">
+<script type="text/javascript">
+  (function() {
+    var wp = document.getElementById('baton-wallpaper');
+    if (wp && document.documentElement.getAttribute('data-theme') === 'dark') {
+      wp.src = '/static/baton-wallpaper-dark.webp';
+    }
+  })();
+</script>
+
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="bar">
-  <div class="wrap">
-    <a class="wordmark" href="/">
-      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M0 0H14L0 14Z" fill="#151512"/><path d="M13.5 .5V13.5H.5Z" fill="none" stroke="#151512"/></svg>
-      Baton
-    </a>
+<div class="app-layout">
+  {% set current_case_id = case.id if case else 1 %}
+
+  <!-- Inset Floating Glass Sidebar (Desktop, Pattern C) -->
+  <aside class="glass-sidebar" id="sidebar" aria-label="Navigation">
+    <div class="sidebar-brand">
+      <a class="wordmark" href="/">
+        <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M0 0H14L0 14Z" fill="currentColor"/>
+          <path d="M13.5 .5V13.5H.5Z" fill="none" stroke="currentColor"/>
+        </svg>
+        <span>Baton</span>
+      </a>
+    </div>
+
     {% if case %}
-    <div class="casename"><a href="/cases" style="color:var(--ink-2);text-decoration:none">Cases</a> &nbsp;&middot;&nbsp; <b>{{ case.name }}</b>{% if case.leaver and case.successor %} &nbsp;{{ case.leaver }} to {{ case.successor }}{% endif %}{% if case.id == 1 %} &nbsp;&middot;&nbsp; {{ case.leaver.split()[0] if case.leaver else 'Meera' }} leaves in 14 days{% endif %}</div>
-    {% endif %}
-    <div class="spacer"></div>
-    {% if principal and principal.is_demo %}
-    <form method="post" action="/role" class="persona" role="radiogroup" aria-label="Viewing as">
-      <button type="submit" name="role" value="leaver" role="radio" aria-checked="{{ 'true' if (role == 'leaver') else 'false' }}">Leaver</button>
-      <button type="submit" name="role" value="lead" role="radio" aria-checked="{{ 'true' if (role in ['lead', 'approver']) else 'false' }}">Approver</button>
-      <button type="submit" name="role" value="successor" role="radio" aria-checked="{{ 'true' if (role == 'successor') else 'false' }}">Successor</button>
-    </form>
-    <form method="post" action="/logout" style="display:inline">
-      <button type="submit" class="btn btn--quiet">Sign out</button>
-    </form>
-    <div class="notauth">Demo accounts share a public password. Real accounts do not.</div>
-    {% elif principal %}
-    <div class="bar-user" style="display:flex;align-items:center;gap:var(--s2);min-width:0">
-      <span class="user-name"><b>{{ principal.name }}</b></span>
-      <span class="user-role">&nbsp;&middot;&nbsp;{{ principal.role|capitalize }}</span>
-      {% for label in principal.holds|sort %}
-      <span class="tag">{{ label }}</span>
-      {% endfor %}
-      <form method="post" action="/logout" style="display:inline;flex-shrink:0">
-        <button type="submit" class="btn btn--quiet">Sign out</button>
-      </form>
+    <div class="sidebar-case">
+      <div class="sidebar-case-title">{{ case.name }}</div>
+      <div class="sidebar-case-meta">
+        {% if case.leaver and case.successor %}{{ case.leaver }} &rarr; {{ case.successor }}{% endif %}
+        {% if case.id == 1 %} &middot; {{ case.leaver.split()[0] if case.leaver else 'Meera' }} leaves in 14 days{% endif %}
+      </div>
     </div>
     {% endif %}
+
+    <nav class="sidebar-nav tabs" id="sidebar-nav" aria-label="Sections">
+      <div class="nav-group-label">Evidence &amp; Ledger</div>
+      <div class="nav-item {% if active_tab == 'sources' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <a href="/case/{{ current_case_id }}/sources"{% if active_tab == 'sources' %} aria-current="page"{% endif %}>Sources <span class="num">{{ counts.sources if counts else 0 }}</span></a>
+      </div>
+      <div class="nav-item {% if active_tab == 'claims' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <a href="/case/{{ current_case_id }}/claims"{% if active_tab == 'claims' %} aria-current="page"{% endif %}>Claims{% if counts and counts.has_run %} <span class="num">{{ counts.claims }}</span>{% endif %}</a>
+      </div>
+      <div class="nav-item {% if active_tab == 'gaps' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <a href="/case/{{ current_case_id }}/gaps"{% if active_tab == 'gaps' %} aria-current="page"{% endif %}>Gaps{% if counts and counts.has_run %} <span class="num">{{ counts.gaps }}</span>{% endif %}</a>
+      </div>
+      <div class="nav-item {% if active_tab == 'conflicts' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 22 22 22 12 2"/><line x1="12" y1="16" x2="12" y2="12"/></svg>
+        <a href="/case/{{ current_case_id }}/conflicts"{% if active_tab == 'conflicts' %} aria-current="page"{% endif %}>Conflicts{% if counts and counts.has_run %} <span class="num">{{ counts.conflicts }}</span>{% endif %}</a>
+      </div>
+      <div class="nav-item {% if active_tab == 'timeline' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <a href="/case/{{ current_case_id }}/timeline"{% if active_tab == 'timeline' %} aria-current="page"{% endif %}>Timeline</a>
+      </div>
+
+      <div class="nav-group-label" style="margin-top:var(--s3)">Handover</div>
+      <div class="nav-item {% if active_tab == 'handover' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <a href="/case/{{ current_case_id }}/handover"{% if active_tab == 'handover' %} aria-current="page"{% endif %}>Handover{% if counts and counts.has_run %} <span class="num">v{{ counts.version or 1 }}</span>{% endif %}</a>
+      </div>
+      <div class="nav-item {% if active_tab == 'approvals' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <a href="/case/{{ current_case_id }}/approvals"{% if active_tab == 'approvals' %} aria-current="page"{% endif %}>Approvals{% if counts and counts.has_run %} <span class="num">{{ counts.approvals }}</span>{% endif %}</a>
+      </div>
+
+      {% if principal and principal.is_owner %}
+      <div class="nav-group-label" style="margin-top:var(--s3)">Governance</div>
+      <div class="nav-item {% if active_tab == 'members' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <a href="/case/{{ current_case_id }}/members"{% if active_tab == 'members' %} aria-current="page"{% endif %}>Members</a>
+      </div>
+      <div class="nav-item {% if active_tab == 'access' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <a href="/case/{{ current_case_id }}/access"{% if active_tab == 'access' %} aria-current="page"{% endif %}>Access</a>
+      </div>
+      {% endif %}
+
+      <div class="nav-group-label" style="margin-top:var(--s3)">Verification</div>
+      <div class="nav-item {% if active_tab == 'trust' %}active{% endif %}">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <a href="/trust"{% if active_tab == 'trust' %} aria-current="page"{% endif %}>Trust</a>
+      </div>
+      <div class="nav-item">
+        <svg class="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        <a href="/cases">All Cases</a>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Viewport -->
+  <div class="app-viewport">
+    <!-- Floating Glass Toolbar (Pattern C) -->
+    <header class="glass-toolbar" id="toolbar">
+      <div class="toolbar-start">
+        {% if case %}
+        <span class="casename"><a href="/cases" class="cases-link">Cases</a><span class="cases-sep"> &middot; </span><b>{{ case.name }}</b></span>
+        {% else %}
+        <span class="casename"><b>Baton</b></span>
+        {% endif %}
+      </div>
+
+      <div class="toolbar-center">
+        <button class="cmd-palette-btn" id="cmd-trigger" type="button" aria-label="Search and jump to page">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Jump to...</span>
+          <kbd id="cmd-kbd">Ctrl K</kbd>
+        </button>
+      </div>
+
+      <div class="toolbar-end">
+        {% if principal and principal.is_demo %}
+        <form method="post" action="/role" class="persona persona-switch" id="persona-switch" role="radiogroup" aria-label="Viewing as">
+          <button type="submit" name="role" value="leaver" role="radio" aria-checked="{{ 'true' if (role == 'leaver') else 'false' }}" {% if role == 'leaver' %}class="active"{% endif %}>Leaver</button>
+          <button type="submit" name="role" value="lead" role="radio" aria-checked="{{ 'true' if (role in ['lead', 'approver']) else 'false' }}" {% if role in ['lead', 'approver'] %}class="active"{% endif %}>Approver</button>
+          <button type="submit" name="role" value="successor" role="radio" aria-checked="{{ 'true' if (role == 'successor') else 'false' }}" {% if role == 'successor' %}class="active"{% endif %}>Successor</button>
+        </form>
+        {% endif %}
+
+        <!-- Appearance Switcher (System / Light / Dark) -->
+        <button class="theme-toggle" type="button" id="theme-btn" aria-label="Switch appearance" title="Switch theme">
+          <svg class="sun-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg class="moon-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        {% if principal %}
+        <!-- Account Menu (Sign out & clearance info) -->
+        <div class="account-menu" id="account-menu">
+          <button type="button" class="account-trigger" id="account-menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu" title="{{ principal.name }}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span class="account-trigger-name">{{ principal.name.split()[0] }}</span>
+            <svg class="account-trigger-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="account-popover" id="account-popover" role="menu" hidden>
+            <div class="account-info">
+              <div class="account-name"><b>{{ principal.name }}</b> &middot; {{ principal.role|capitalize }}</div>
+              {% if not principal.is_demo and role != 'successor' %}
+              <div class="account-tags">
+                {% for label in principal.holds|sort %}
+                <span class="tag">{{ label }}</span>
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if principal.is_demo %}
+              <div class="notauth account-demo-note">Demo accounts share a public password. Real accounts do not.</div>
+              {% endif %}
+            </div>
+            <form method="post" action="/logout" class="account-logout-form">
+              <button type="submit" class="account-logout-btn" role="menuitem">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                <span>Sign out</span>
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </header>
+
+    <main id="main" class="main-content">
+      {% block content %}{% endblock %}
+
+      <!-- WIRE_STRIP -->
+    </main>
+
+    <!-- Mobile Floating Bottom Tab Bar (Pattern C) -->
+    <nav class="mobile-tab-bar" id="mobile-tab-bar" aria-label="Mobile Navigation">
+      <a href="/case/{{ current_case_id }}/claims" class="mobile-tab-item {% if active_tab == 'claims' %}active{% endif %}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Claims</span>
+      </a>
+      <a href="/case/{{ current_case_id }}/handover" class="mobile-tab-item {% if active_tab == 'handover' %}active{% endif %}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Handover</span>
+      </a>
+      <a href="/case/{{ current_case_id }}/sources" class="mobile-tab-item {% if active_tab == 'sources' %}active{% endif %}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>Sources</span>
+      </a>
+      <a href="/case/{{ current_case_id }}/gaps" class="mobile-tab-item {% if active_tab == 'gaps' %}active{% endif %}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span>Gaps</span>
+      </a>
+      <button type="button" class="mobile-tab-item" id="mobile-more-btn" aria-haspopup="dialog" aria-expanded="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        <span>More</span>
+      </button>
+    </nav>
   </div>
-</header>
+</div>
 
-<main id="main" class="wrap" style="padding-top:var(--s6);padding-bottom:var(--s16)">
-  {% if case or active_tab %}
-  {% set current_case_id = case.id if case else 1 %}
-  <nav class="tabs" aria-label="Case">
-    <a href="/case/{{ current_case_id }}/sources" {% if active_tab == 'sources' %}aria-current="page"{% endif %}>Sources <span class="num">{{ counts.sources }}</span></a>
-    <a href="/case/{{ current_case_id }}/claims" {% if active_tab == 'claims' %}aria-current="page"{% endif %}>Claims{% if counts.has_run %} <span class="num">{{ counts.claims }}</span>{% endif %}</a>
-    <a href="/case/{{ current_case_id }}/gaps" {% if active_tab == 'gaps' %}aria-current="page"{% endif %}>Gaps{% if counts.has_run %} <span class="num">{{ counts.gaps }}</span>{% endif %}</a>
-    <a href="/case/{{ current_case_id }}/conflicts" {% if active_tab == 'conflicts' %}aria-current="page"{% endif %}>Conflicts{% if counts.has_run %} <span class="num">{{ counts.conflicts }}</span>{% endif %}</a>
-    <a href="/case/{{ current_case_id }}/timeline" {% if active_tab == 'timeline' %}aria-current="page"{% endif %}>Timeline</a>
-    <a href="/case/{{ current_case_id }}/handover" {% if active_tab == 'handover' %}aria-current="page"{% endif %}>Handover{% if counts.has_run %} <span class="num">v{{ counts.version or 1 }}</span>{% endif %}</a>
-    <a href="/case/{{ current_case_id }}/approvals" {% if active_tab == 'approvals' %}aria-current="page"{% endif %}>Approvals{% if counts.has_run %} <span class="num">{{ counts.approvals }}</span>{% endif %}</a>
-    {% if principal and principal.is_owner %}
-    <a href="/case/{{ current_case_id }}/members" {% if active_tab == 'members' %}aria-current="page"{% endif %}>Members</a>
-    <a href="/case/{{ current_case_id }}/access" {% if active_tab == 'access' %}aria-current="page"{% endif %}>Access</a>
-    {% endif %}
-    <a href="/trust" {% if active_tab == 'trust' %}aria-current="page"{% endif %}>Trust</a>
-  </nav>
-  {% endif %}
+<!-- Command Palette Dialog (Pattern D Glass) -->
+<dialog id="cmd-palette" class="cmd-dialog" aria-label="Jump to page">
+  <div class="cmd-panel" id="cmd-panel">
+    <div class="cmd-search-row">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="search" id="cmd-input" class="cmd-input" placeholder="Jump to a section..." autocomplete="off" aria-label="Filter sections">
+      <kbd>Esc</kbd>
+    </div>
+    <div class="cmd-list" id="cmd-list" role="listbox"></div>
+  </div>
+</dialog>
 
-  {% block content %}{% endblock %}
-
-  <!-- WIRE_STRIP -->
-</main>
+<!-- Mobile More Sheet -->
+<dialog id="mobile-more-sheet" class="more-dialog" aria-label="More sections">
+  <div class="more-panel" id="more-panel">
+    <div class="drawer-drag-handle" aria-hidden="true"></div>
+    <div class="more-header">
+      <span class="h2">All Sections</span>
+      <button type="button" class="btn btn--quiet" id="mobile-more-close" style="height:28px">Close</button>
+    </div>
+    <div class="more-links" id="more-links"></div>
+  </div>
+</dialog>
 </body>
 </html>
