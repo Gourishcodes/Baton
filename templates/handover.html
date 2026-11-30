@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 
 {% block title %}Handover - Baton{% endblock %}
 
 {% block content %}
-<div class="page-shell page-shell--doc">
+<div class="page-shell">
   <header class="hero-header-compact">
     <div class="hero-title-row">
       <h1 class="h1">Handover Document</h1>
@@ -208,7 +209,7 @@
           {% if item.visible %}
           <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
             {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-            {% if item.due %}<span class="mono doc-due">Due {{ item.due }}</span>{% endif %}
+            {% if item.due %}<span class="mono doc-due">Due date: {{ m.display_date(item.due) }}</span>{% endif %}
             {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
             {% if role != 'successor' %}
               {% for lbl in item.labels %}

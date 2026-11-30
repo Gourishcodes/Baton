@@ -1,5 +1,35 @@
 {# Baton Jinja macros - Liquid Glass System #}
 
+{% macro display_type(t) -%}
+{%- set tmap = {'NextAction': 'Next action', 'OpenQuestion': 'Open question', 'Decision': 'Decision', 'Owner': 'Owner', 'Risk': 'Risk', 'Dependency': 'Dependency'} -%}
+{{ tmap.get(t, t) }}
+{%- endmacro %}
+
+{% macro display_attr(a) -%}
+{%- set amap = {'due_date': 'Due date', 'owner': 'Owner', 'date': 'Date', 'status': 'Status', 'priority': 'Priority'} -%}
+{{ amap.get(a, a|replace('_', ' ')|capitalize) }}
+{%- endmacro %}
+
+{% macro display_date(v) -%}
+{%- set s = (v or '')|string|trim -%}
+{%- if s|length == 10 and s[4] == '-' and s[7] == '-' and s[:4].isdigit() and s[5:7].isdigit() and s[8:10].isdigit() -%}
+  {%- set months = {'01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr', '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug', '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'} -%}
+  {{ s[8:10]|int }} {{ months.get(s[5:7], s[5:7]) }} {{ s[:4] }}
+{%- else -%}
+  {{ s }}
+{%- endif -%}
+{%- endmacro %}
+
+{% macro display_short_date(v) -%}
+{%- set s = (v or '')|string|trim -%}
+{%- if s|length == 10 and s[4] == '-' and s[7] == '-' and s[:4].isdigit() and s[5:7].isdigit() and s[8:10].isdigit() -%}
+  {%- set months = {'01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr', '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug', '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'} -%}
+  {{ s[8:10]|int }} {{ months.get(s[5:7], s[5:7]) }}
+{%- else -%}
+  {{ s }}
+{%- endif -%}
+{%- endmacro %}
+
 {% macro tag(name, is_restricted=false) -%}
 <span class="tag{% if is_restricted %} tag--restricted{% endif %}">{{ name|capitalize }}</span>
 {%- endmacro %}
@@ -50,19 +80,19 @@
 {% set c_id = case_id or (case.id if case is defined and case else (claim.case_id if claim and claim.case_id is defined and claim.case_id else 1)) %}
 
 <article class="claim card-surface {{ 'claim--conflict' if is_conflict else basis_class }} {% if is_superseded %}claim--superseded{% endif %} {% if is_rejected %}claim--rejected{% endif %}" role="listitem" id="claim-{{ claim.id }}" {% if is_selected %}aria-selected="true"{% endif %}>
-  <span class="type">{{ claim.type }}</span>
+  <span class="type">{{ display_type(claim.type) }}</span>
   <div>
     <p class="text">{{ claim.decision.edited_text if (claim.decision and claim.decision.edited_text) else claim.text }}</p>
     {% if is_superseded %}
       {% if claim.attribute and claim.value %}
-      <p class="note mono">{{ claim.attribute }}: {{ claim.value }}</p>
+      <p class="note claim-meta-note">{{ display_attr(claim.attribute) }}: {{ display_date(claim.value) }}</p>
       {% endif %}
       <p class="note">Superseded by the claim at {{ claim.superseded_by_cite or 'another claim' }}. Shown for history; not a current decision.</p>
     {% elif is_conflict %}
       {% if claim.attribute and claim.value %}
-      <p class="note mono">{{ claim.attribute }}: {{ claim.value }}</p>
+      <p class="note claim-meta-note">{{ display_attr(claim.attribute) }}: {{ display_date(claim.value) }}</p>
       {% endif %}
-      <p class="note">Disagrees with the claim at {{ claim.conflict_cite or 'another claim' }}. Baton does not pick one. The approver decides.</p>
+      <p class="note">Disagrees with the claim at {{ claim.conflict_cite or 'another claim' }}. <span class="conflict-disclaimer">Baton does not pick one. The approver decides.</span></p>
     {% elif claim.flags.get('possibly_previously_rejected') %}
     <p class="note">Possibly previously rejected. Check before approving.</p>
     {% elif claim.basis == 'inferred' %}

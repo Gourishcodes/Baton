@@ -115,7 +115,7 @@
       <div class="type-menu" id="type-menu">
         <button type="button" class="type-menu-trigger" id="type-menu-trigger" aria-haspopup="menu" aria-expanded="false">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-          <span id="type-menu-label">Type: {{ current_filter or 'All' }}</span>
+          <span id="type-menu-label">Type: {{ m.display_type(current_filter) if current_filter else 'All' }}</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
         <div class="type-menu-popover" id="type-menu-popover" role="menu" aria-label="Filter by claim type" hidden>

@@ -227,7 +227,7 @@
       {% for item in vis_actions %}
       <p class="item item--{{ item.basis }}">
         {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-        {% if item.due %}<span class="mono" style="font-size:13px;color:var(--ink-2)">Due {{ item.due }}</span>{% endif %}
+        {% if item.due %}{% set ds = (item.due or '')|string|trim %}{% set months = {'01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr', '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug', '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'} %}<span class="mono" style="font-size:13px;color:var(--ink-2)">Due date: {% if ds|length == 10 and ds[4] == '-' and ds[7] == '-' %}{{ ds[8:10]|int }} {{ months.get(ds[5:7], ds[5:7]) }} {{ ds[:4] }}{% else %}{{ item.due }}{% endif %}</span>{% endif %}
         {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
         {% for c in item.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>

@@ -4,7 +4,7 @@
 {% block title %}Conflicts - Baton{% endblock %}
 
 {% block content %}
-<div class="page-shell page-shell--wide">
+<div id="ledger-container" class="page-shell">
   <header class="hero-header-compact">
     <div class="hero-title-row">
       <h1 class="h1">Conflicts</h1>
@@ -22,6 +22,14 @@
   {% elif conflicts %}
   <div class="conflicts-stack">
     {% for cf in conflicts %}
+    {% set a = cf.claim_a_data %}
+    {% set b = cf.claim_b_data %}
+    {% set val_a = (a.value if a and a.value else (a.due if a and a.due else ''))|string|trim %}
+    {% set val_b = (b.value if b and b.value else (b.due if b and b.due else ''))|string|trim %}
+    {% set has_diff = (val_a and val_b and val_a != val_b) %}
+    {% set attr_name = (a.attribute if a and a.attribute else (b.attribute if b and b.attribute else 'Value')) %}
+    {% set same_year = (val_a|length == 10 and val_b|length == 10 and val_a[:4] == val_b[:4] and val_a[:4].isdigit()) %}
+
     <section class="card-surface conflict-group" aria-label="Conflict {{ cf.id }}">
       <div class="conflict-group-head">
         <div class="conflict-head-left">
@@ -36,17 +44,34 @@
         </div>
       </div>
 
+      {% if has_diff %}
+      <div class="conflict-diff-hero">
+        <div class="conflict-diff-card">
+          <div class="conflict-diff-kicker">
+            {{ m.display_attr(attr_name) }}{% if same_year %} &middot; {{ val_a[:4] }}{% endif %}
+          </div>
+          <div class="conflict-diff-value">
+            {% if same_year %}{{ m.display_short_date(val_a) }}{% else %}{{ m.display_date(val_a) }}{% endif %}
+          </div>
+        </div>
+        <div class="conflict-diff-vs" aria-hidden="true">vs</div>
+        <div class="conflict-diff-card">
+          <div class="conflict-diff-kicker">
+            {{ m.display_attr(attr_name) }}{% if same_year %} &middot; {{ val_b[:4] }}{% endif %}
+          </div>
+          <div class="conflict-diff-value">
+            {% if same_year %}{{ m.display_short_date(val_b) }}{% else %}{{ m.display_date(val_b) }}{% endif %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
       <div class="cols conflict-cols">
         <div class="conflict-pane">
-          <div class="conflict-pane-label">Position A</div>
-          {{ m.claim_card(cf.claim_a_data, persona=role) }}
-        </div>
-        <div class="conflict-bridge" aria-hidden="true">
-          <span class="conflict-vs-pill">VS</span>
+          {{ m.claim_card(cf.claim_a_data, persona=role, case_id=case.id) }}
         </div>
         <div class="conflict-pane">
-          <div class="conflict-pane-label">Position B</div>
-          {{ m.claim_card(cf.claim_b_data, persona=role) }}
+          {{ m.claim_card(cf.claim_b_data, persona=role, case_id=case.id) }}
         </div>
       </div>
 
@@ -68,5 +93,9 @@
     <p class="meta-readable">{{ restricted_count }} items are outside your clearance. Ask the approver, {{ case.approver or 'Divya Menon' }}.</p>
   </div>
   {% endif %}
+</div>
+
+<div id="drawer-slot">
+  <div id="drawer"></div>
 </div>
 {% endblock %}

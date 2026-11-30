@@ -4,7 +4,7 @@
 {% block title %}Timeline - Baton{% endblock %}
 
 {% block content %}
-<div class="page-shell page-shell--medium">
+<div class="page-shell">
   <header class="hero-header-compact">
     <div class="hero-title-row">
       <h1 class="h1">Timeline</h1>
@@ -16,35 +16,62 @@
   </header>
 
   {% if timeline_items %}
-  <ul class="tl card-surface timeline-surface">
-    {% for item in timeline_items %}
-    <li class="tl-item {% if item.flags.get('superseded_by') %}claim--superseded tl-item--superseded{% elif item.flags.get('conflict_with') %}tl-item--conflict{% endif %}">
-      <div class="d"><span class="tl-date-pill">{{ item.timeline_date }}</span></div>
-      <div class="rail" aria-hidden="true"></div>
-      <div class="tl-body">
-        <div class="tl-headline">
-          <span class="text">{{ item.text }}</span>
-          {% if item.cites %}
-          <span class="cites tl-cites">
-            {% for c in item.cites %}
-            <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
-            {% endfor %}
+  <div class="tl-groups">
+    {% for date_str, day_items in timeline_items|groupby('timeline_date') %}
+      {% set ns = namespace(is_last_day=false) %}
+      {% for it in day_items %}
+        {% set low = (it.text or '')|lower %}
+        {% if 'last day' in low or 'last working day' in low %}
+          {% set ns.is_last_day = true %}
+        {% endif %}
+      {% endfor %}
+
+      <section class="tl-group {% if ns.is_last_day %}tl-group--last-day{% endif %}" aria-label="{{ m.display_date(date_str) }}">
+        <div class="tl-date-col">
+          <h2 class="tl-date-heading">{{ m.display_date(date_str) }}</h2>
+          {% if ns.is_last_day %}
+          <span class="tl-last-day-badge">
+            {{ case.leaver.split()[0] ~ "'s last working day" if case and case.leaver else "Leaver's last working day" }}
           </span>
           {% endif %}
         </div>
-        {% if item.flags.get('superseded_by') %}
-        <p class="note tl-note tl-note--superseded">Superseded by the claim at {{ item.superseded_by_cite }}.</p>
-        {% elif item.flags.get('conflict_with') %}
-        <p class="note tl-note tl-note--conflict">Disagrees with the claim at {{ item.conflict_cite }}.</p>
-        {% endif %}
-      </div>
-    </li>
+
+        <div class="tl-spine" aria-hidden="true">
+          <span class="tl-node"></span>
+        </div>
+
+        <ul class="tl-events">
+          {% for item in day_items %}
+          <li class="card-surface tl-event-card {% if item.flags.get('superseded_by') %}claim--superseded tl-event-card--superseded{% elif item.flags.get('conflict_with') %}tl-event-card--conflict{% endif %}">
+            <div class="tl-headline">
+              <span class="text">{{ item.text }}</span>
+              {% if item.cites %}
+              <span class="cites tl-cites">
+                {% for c in item.cites %}
+                <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}" hx-get="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}" hx-target="#drawer-slot">{{ c.line_id.replace(':', '·') }}</a>
+                {% endfor %}
+              </span>
+              {% endif %}
+            </div>
+            {% if item.flags.get('superseded_by') %}
+            <p class="note tl-note tl-note--superseded">Superseded by the claim at {{ item.superseded_by_cite }}.</p>
+            {% elif item.flags.get('conflict_with') %}
+            <p class="note tl-note tl-note--conflict">Disagrees with the claim at {{ item.conflict_cite }}.</p>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
     {% endfor %}
-  </ul>
+  </div>
   {% else %}
   <div class="card-surface empty-state-surface">
     <p class="meta-readable">No dated claims found.</p>
   </div>
   {% endif %}
+</div>
+
+<div id="drawer-slot">
+  <div id="drawer"></div>
 </div>
 {% endblock %}
