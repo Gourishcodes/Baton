@@ -55,7 +55,7 @@
           {{ m.claim_card(g.answer_claim, persona=role) }}
           <p class="gap-attested-note">Attested claims do not go stale automatically: there is no source line to compare.</p>
         </div>
-        {% elif role in ['leaver', 'lead'] %}
+        {% elif role in ['leaver', 'lead', 'approver'] %}
         <form method="post" action="/case/{{ case.id }}/gaps/{{ g.id }}/answer" class="gap-answer-form">
           <div style="margin-bottom:var(--s3)">
             <label class="lbl" for="ans-text-{{ g.id }}">Answer</label>

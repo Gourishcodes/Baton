@@ -63,6 +63,22 @@ class TestGapsAndAnswerFlow:
         set_role_cookie("leaver")
         resp_leaver = client.get("/case/1/gaps")
         assert resp_leaver.status_code == 200
+        assert 'Record answer' in resp_leaver.text
+
+    def test_approver_sees_answer_form_and_can_answer(self):
+        """Approver (role='approver') sees the answer form on open gaps and can record an answer."""
+        set_role_cookie("lead")
+        resp = client.get("/case/1/gaps")
+        assert resp.status_code == 200
+        assert 'name="text"' in resp.text
+        assert 'Record answer' in resp.text
+        assert 'Waiting for leaver or approver to answer.' not in resp.text
+
+        set_role_cookie("successor")
+        resp_succ = client.get("/case/1/gaps")
+        assert resp_succ.status_code == 200
+        assert 'Record answer' not in resp_succ.text
+        assert 'Waiting for leaver or approver to answer.' in resp_succ.text
 
     def test_leaver_answers_gap_creates_attested_claim(self):
         """Leaver answers an open gap: creates an Attested claim starting Pending."""
