@@ -560,13 +560,13 @@ function initClaimsControls() {
     }
   }
 
-  // Evidence-basis client-side segmented filter (Pattern C on wrap + Pattern B on scrolling track)
-  const basisWrap = document.getElementById('basis-scroll-wrap');
+  // Evidence-basis client-side segmented filter (Pattern C on snug track shell + Pattern B on scrolling track)
+  const basisTrackGlass = document.getElementById('basis-track-glass');
   const basisBar = document.getElementById('basis-filter-bar');
   if (basisBar && !basisBar.dataset.bound) {
     basisBar.dataset.bound = '1';
-    if (basisWrap) {
-      mountPatternC(basisWrap, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0.12, blur: 1.2, specular: 0.58 }, 'claims-controls');
+    if (basisTrackGlass) {
+      mountPatternC(basisTrackGlass, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0.12, blur: 1.2, specular: 0.58 }, 'claims-controls');
       basisBar.style.background = 'transparent';
     } else {
       mountPatternC(basisBar, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0.12, blur: 1.2, specular: 0.58 }, 'claims-controls');
@@ -711,8 +711,8 @@ function initDrawerInteractions() {
   // Apply Pattern D glass ONLY to header and footer (body stays >=96% opaque)
   const header = drawer.querySelector('.drawer-header') || drawer.querySelector('header');
   const footer = drawer.querySelector('.drawer-footer') || drawer.querySelector('footer');
-  if (header) mountPatternD(header, { radius: 0, refraction: 16, bezel: 0.7, blur: 2, specular: 0.45 }, 'drawer');
-  if (footer) mountPatternD(footer, { radius: 0, refraction: 16, bezel: 0.7, blur: 2, specular: 0.45 }, 'drawer');
+  if (header) mountPatternD(header, { radius: 0, refraction: 16, bezel: 0.7, blur: 6, specular: 0.45 }, 'drawer');
+  if (footer) mountPatternD(footer, { radius: 0, refraction: 16, bezel: 0.7, blur: 6, specular: 0.45 }, 'drawer');
 
   // Anchor opening transform-origin near the clicked citation if available
   if (lastCiteRect && !reducedMotion.matches) {

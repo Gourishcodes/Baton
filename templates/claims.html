@@ -72,36 +72,38 @@
       <button type="button" class="basis-scroll-cue basis-scroll-cue--left" id="basis-cue-left" aria-label="Scroll evidence filters left" hidden>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
-      <div class="filters-segmented" id="basis-filter-bar" role="radiogroup" aria-label="Filter claims by evidence basis">
-        <button type="button" class="basis-btn active" role="radio" aria-checked="true" data-basis="all">
-          <span>All</span>
-          <span class="num" data-basis-count="all">{{ ns.all }}</span>
-        </button>
-        <button type="button" class="basis-btn basis--sourced" role="radio" aria-checked="false" data-basis="sourced">
-          <span class="swatch swatch--sourced"></span>
-          <span>Sourced</span>
-          <span class="num" data-basis-count="sourced">{{ ns.sourced }}</span>
-        </button>
-        <button type="button" class="basis-btn basis--attested" role="radio" aria-checked="false" data-basis="attested">
-          <span class="swatch swatch--attested"></span>
-          <span>Attested</span>
-          <span class="num" data-basis-count="attested">{{ ns.attested }}</span>
-        </button>
-        <button type="button" class="basis-btn basis--inferred" role="radio" aria-checked="false" data-basis="inferred">
-          <span class="swatch swatch--inferred"></span>
-          <span>Inferred</span>
-          <span class="num" data-basis-count="inferred">{{ ns.inferred }}</span>
-        </button>
-        <button type="button" class="basis-btn basis--conflict" role="radio" aria-checked="false" data-basis="conflict">
-          <span class="swatch swatch--conflict"></span>
-          <span>Conflict</span>
-          <span class="num" data-basis-count="conflict">{{ ns.conflict }}</span>
-        </button>
-        <button type="button" class="basis-btn basis--unknown" role="radio" aria-checked="false" data-basis="unknown">
-          <span class="swatch swatch--unknown"></span>
-          <span>Unknown</span>
-          <span class="num" data-basis-count="unknown">{{ ns.unknown }}</span>
-        </button>
+      <div class="basis-track-glass" id="basis-track-glass">
+        <div class="filters-segmented" id="basis-filter-bar" role="radiogroup" aria-label="Filter claims by evidence basis">
+          <button type="button" class="basis-btn active" role="radio" aria-checked="true" data-basis="all">
+            <span>All</span>
+            <span class="num" data-basis-count="all">{{ ns.all }}</span>
+          </button>
+          <button type="button" class="basis-btn basis--sourced" role="radio" aria-checked="false" data-basis="sourced">
+            <span class="swatch swatch--sourced"></span>
+            <span>Sourced</span>
+            <span class="num" data-basis-count="sourced">{{ ns.sourced }}</span>
+          </button>
+          <button type="button" class="basis-btn basis--attested" role="radio" aria-checked="false" data-basis="attested">
+            <span class="swatch swatch--attested"></span>
+            <span>Attested</span>
+            <span class="num" data-basis-count="attested">{{ ns.attested }}</span>
+          </button>
+          <button type="button" class="basis-btn basis--inferred" role="radio" aria-checked="false" data-basis="inferred">
+            <span class="swatch swatch--inferred"></span>
+            <span>Inferred</span>
+            <span class="num" data-basis-count="inferred">{{ ns.inferred }}</span>
+          </button>
+          <button type="button" class="basis-btn basis--conflict" role="radio" aria-checked="false" data-basis="conflict">
+            <span class="swatch swatch--conflict"></span>
+            <span>Conflict</span>
+            <span class="num" data-basis-count="conflict">{{ ns.conflict }}</span>
+          </button>
+          <button type="button" class="basis-btn basis--unknown" role="radio" aria-checked="false" data-basis="unknown">
+            <span class="swatch swatch--unknown"></span>
+            <span>Unknown</span>
+            <span class="num" data-basis-count="unknown">{{ ns.unknown }}</span>
+          </button>
+        </div>
       </div>
       <button type="button" class="basis-scroll-cue basis-scroll-cue--right" id="basis-cue-right" aria-label="Scroll evidence filters right" hidden>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
