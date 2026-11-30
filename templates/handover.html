@@ -3,11 +3,16 @@
 {% block title %}Handover - Baton{% endblock %}
 
 {% block content %}
-<div style="padding-top:var(--s4);max-width:680px">
-  <div style="margin-bottom:var(--s6)">
-    <h1 class="h1">Handover Document</h1>
-    <p class="meta" style="margin-top:var(--s1)">Synthesised from approved claims. Filtered to your clearance.</p>
-  </div>
+<div class="page-shell page-shell--doc">
+  <header class="hero-header-compact">
+    <div class="hero-title-row">
+      <h1 class="h1">Handover Document</h1>
+      {% if latest_version and latest_version.n > 0 %}
+      <span class="hero-stat-pill num">v{{ latest_version.n }}</span>
+      {% endif %}
+    </div>
+    <p class="hero-subtitle">Synthesised from approved claims. Filtered to your clearance.</p>
+  </header>
 
   {% if error %}
   <div class="banner" style="margin-bottom:var(--s4)">
@@ -16,213 +21,282 @@
   {% endif %}
 
   {% if not counts.has_run %}
-  <div class="banner" style="margin-top:var(--s4)">
+  <div class="banner">
     Nothing has been extracted yet. Build the handover from the Sources page.
   </div>
   {% elif role == 'successor' and (not latest_version or latest_version.n < 1) %}
-  <p class="meta">No handover has been approved yet. The approver must approve version 1 before it can be shared.</p>
+  <div class="card-surface empty-state-surface">
+    <p class="meta-readable">No handover has been approved yet. The approver must approve version 1 before it can be shared.</p>
+  </div>
   {% else %}
-  <div class="doc">
-    <h2>Who owns what</h2>
-    {% if sections.owners %}
-      {% for item in sections.owners %}
-        {% if item.visible %}
-        <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
-          {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-          {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
-          {% if role != 'successor' %}
-            {% for lbl in item.labels %}
-            <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
-            {% endfor %}
-          {% endif %}
-          {% for c in item.cites %}
-          <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
-          {% endfor %}
-        </p>
-        {% else %}
-        <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
+  <div class="handover-layout">
+    <!-- Sticky Glass Table of Contents (uses div/nav, never h2/h3, to keep section parsing exact) -->
+    <aside class="handover-toc" id="handover-toc" aria-label="Table of contents">
+      <div class="toc-label">Contents</div>
+      <nav class="toc-nav">
+        <a href="#sec-owners" class="toc-link active" data-toc-target="sec-owners">
+          <span class="toc-num num">01</span>
+          <span>Who owns what</span>
+        </a>
+        <a href="#sec-risks" class="toc-link" data-toc-target="sec-risks">
+          <span class="toc-num num">02</span>
+          <span>What is at risk</span>
+        </a>
+        <a href="#sec-deps" class="toc-link" data-toc-target="sec-deps">
+          <span class="toc-num num">03</span>
+          <span>What depends on what</span>
+        </a>
+        <a href="#sec-open" class="toc-link" data-toc-target="sec-open">
+          <span class="toc-num num">04</span>
+          <span>What is open</span>
+        </a>
+        <a href="#sec-actions" class="toc-link" data-toc-target="sec-actions">
+          <span class="toc-num num">05</span>
+          <span>What to do first</span>
+        </a>
+        <a href="#sec-decisions" class="toc-link" data-toc-target="sec-decisions">
+          <span class="toc-num num">06</span>
+          <span>Decisions and why</span>
+        </a>
+        {% if sections.history %}
+        <a href="#sec-history" class="toc-link" data-toc-target="sec-history">
+          <span class="toc-num num">07</span>
+          <span>History</span>
+        </a>
         {% endif %}
-      {% endfor %}
-    {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
-    {% endif %}
+      </nav>
 
-    <h2>What is at risk</h2>
-    {% if sections.risks %}
-      {% for item in sections.risks %}
-        {% if item.visible %}
-        <p class="item item--{{ item.basis }}{% if item.flags.get('conflict_with') %} item--conflict{% endif %}" data-claim-id="{{ item.id }}">
-          {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-          {% if item.flags.get('conflict_with') %}
-          <span class="basis basis--conflict">Conflict</span>
-          {% elif item.basis != 'sourced' %}
-          <span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>
-          {% endif %}
-          {% if role != 'successor' %}
-            {% for lbl in item.labels %}
-            <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
-            {% endfor %}
-          {% endif %}
-          {% for c in item.cites %}
-          <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
-          {% endfor %}
-        </p>
-        {% else %}
-        <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
-        {% endif %}
-      {% endfor %}
-    {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
-    {% endif %}
-
-    <h2>What depends on what</h2>
-    {% if sections.dependencies %}
-      {% for item in sections.dependencies %}
-        {% if item.visible %}
-        <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
-          {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-          {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
-          {% if role != 'successor' %}
-            {% for lbl in item.labels %}
-            <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
-            {% endfor %}
-          {% endif %}
-          {% for c in item.cites %}
-          <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
-          {% endfor %}
-        </p>
-        {% else %}
-        <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
-        {% endif %}
-      {% endfor %}
-    {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
-    {% endif %}
-
-    <h2>What is open</h2>
-    {% if sections.open %}
-      {% for item in sections.open %}
-        {% if item.visible %}
-        <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
-          {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-          {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
-          {% if role != 'successor' %}
-            {% for lbl in item.labels %}
-            <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
-            {% endfor %}
-          {% endif %}
-          {% for c in item.cites %}
-          <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
-          {% endfor %}
-        </p>
-        {% else %}
-        <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
-        {% endif %}
-      {% endfor %}
-    {% endif %}
-    {% if sections.open_gaps %}
-      {% for gap in sections.open_gaps %}
-      <p class="item item--attested" style="border-left-color:var(--inferred)">
-        Open question: {{ gap.question }}
-        {% for c in gap.cites %}
-        <a class="cite" href="#">{{ c.line_id.replace(':', '·') }}</a>
-        {% endfor %}
-      </p>
-      {% endfor %}
-    {% endif %}
-    {% if not sections.open and not sections.open_gaps %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
-    {% endif %}
-
-    <h2>What to do first</h2>
-    {% if sections.actions %}
-      {% for item in sections.actions %}
-        {% if item.visible %}
-        <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
-          {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-          {% if item.due %}<span class="mono" style="font-size:13px;color:var(--ink-2)">Due {{ item.due }}</span>{% endif %}
-          {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
-          {% if role != 'successor' %}
-            {% for lbl in item.labels %}
-            <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
-            {% endfor %}
-          {% endif %}
-          {% for c in item.cites %}
-          <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
-          {% endfor %}
-        </p>
-        {% else %}
-        <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
-        {% endif %}
-      {% endfor %}
-    {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
-    {% endif %}
-
-    <h2>Decisions and why</h2>
-    {% if sections.decisions %}
-      {% for item in sections.decisions %}
-        {% if item.visible %}
-        <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
-          {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-          {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
-          {% if role != 'successor' %}
-            {% for lbl in item.labels %}
-            <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
-            {% endfor %}
-          {% endif %}
-          {% for c in item.cites %}
-          <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
-          {% endfor %}
-        </p>
-        {% else %}
-        <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
-        {% endif %}
-      {% endfor %}
-    {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
-    {% endif %}
-
-    {% if sections.history %}
-    <h3 style="font:500 20px/26px var(--serif);margin:var(--s6) 0 var(--s3);color:var(--ink-2)">History</h3>
-      {% for item in sections.history %}
-        {% if item.visible %}
-        <p class="item item--{{ item.basis }}" style="color:var(--ink-3)" data-claim-id="{{ item.id }}">
-          {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
-          <span class="meta" style="font-size:12px">(Superseded)</span>
-          {% for c in item.cites %}
-          <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
-          {% endfor %}
-        </p>
-        {% else %}
-        <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
-        {% endif %}
-      {% endfor %}
-    {% endif %}
-
-    <div style="margin-top:var(--s8);padding-top:var(--s4);border-top:1px solid var(--rule)">
       {% if latest_version and latest_version.n > 0 %}
-      <div style="display:flex;gap:var(--s2);margin-bottom:var(--s4)">
-        <a href="/case/{{ case.id }}/handover.md" class="btn btn--quiet">Download Markdown</a>
-        <a href="/case/{{ case.id }}/handover/print" target="_blank" class="btn btn--quiet">Open print page</a>
+      <div class="toc-exports">
+        <a href="/case/{{ case.id }}/handover.md" class="btn btn--quiet toc-export-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Markdown (.md)</span>
+        </a>
+        <a href="/case/{{ case.id }}/handover/print" target="_blank" class="btn btn--quiet toc-export-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>Print / PDF</span>
+        </a>
       </div>
-      <p class="aside" style="margin-bottom:var(--s3)">Approved by {{ latest_version.approved_by }}, version {{ latest_version.n }}, {{ latest_version.approved_at[:16].replace('T', ' ') }} UTC.</p>
+      {% endif %}
+    </aside>
+
+    <!-- Editorial Paper Document Surface (>= 97% opaque) -->
+    <article class="doc card-surface handover-doc">
+      <section id="sec-owners" class="doc-section">
+      <h2>Who owns what</h2>
+      {% if sections.owners %}
+        {% for item in sections.owners %}
+          {% if item.visible %}
+          <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
+            {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
+            {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+            {% if role != 'successor' %}
+              {% for lbl in item.labels %}
+              <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
+              {% endfor %}
+            {% endif %}
+            {% for c in item.cites %}
+            <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
+            {% endfor %}
+          </p>
+          {% else %}
+          <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <p class="meta doc-empty">No approved items in this section.</p>
+      {% endif %}
+      </section>
+
+      <section id="sec-risks" class="doc-section">
+      <h2>What is at risk</h2>
+      {% if sections.risks %}
+        {% for item in sections.risks %}
+          {% if item.visible %}
+          <p class="item item--{{ item.basis }}{% if item.flags.get('conflict_with') %} item--conflict{% endif %}" data-claim-id="{{ item.id }}">
+            {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
+            {% if item.flags.get('conflict_with') %}
+            <span class="basis basis--conflict">Conflict</span>
+            {% elif item.basis != 'sourced' %}
+            <span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>
+            {% endif %}
+            {% if role != 'successor' %}
+              {% for lbl in item.labels %}
+              <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
+              {% endfor %}
+            {% endif %}
+            {% for c in item.cites %}
+            <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
+            {% endfor %}
+          </p>
+          {% else %}
+          <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <p class="meta doc-empty">No approved items in this section.</p>
+      {% endif %}
+      </section>
+
+      <section id="sec-deps" class="doc-section">
+      <h2>What depends on what</h2>
+      {% if sections.dependencies %}
+        {% for item in sections.dependencies %}
+          {% if item.visible %}
+          <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
+            {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
+            {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+            {% if role != 'successor' %}
+              {% for lbl in item.labels %}
+              <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
+              {% endfor %}
+            {% endif %}
+            {% for c in item.cites %}
+            <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
+            {% endfor %}
+          </p>
+          {% else %}
+          <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <p class="meta doc-empty">No approved items in this section.</p>
+      {% endif %}
+      </section>
+
+      <section id="sec-open" class="doc-section">
+      <h2>What is open</h2>
+      {% if sections.open %}
+        {% for item in sections.open %}
+          {% if item.visible %}
+          <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
+            {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
+            {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+            {% if role != 'successor' %}
+              {% for lbl in item.labels %}
+              <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
+              {% endfor %}
+            {% endif %}
+            {% for c in item.cites %}
+            <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
+            {% endfor %}
+          </p>
+          {% else %}
+          <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+      {% if sections.open_gaps %}
+        {% for gap in sections.open_gaps %}
+        <p class="item item--attested" style="border-left-color:var(--inferred)">
+          Open question: {{ gap.question }}
+          {% for c in gap.cites %}
+          <a class="cite" href="#">{{ c.line_id.replace(':', '·') }}</a>
+          {% endfor %}
+        </p>
+        {% endfor %}
+      {% endif %}
+      {% if not sections.open and not sections.open_gaps %}
+        <p class="meta doc-empty">No approved items in this section.</p>
+      {% endif %}
+      </section>
+
+      <section id="sec-actions" class="doc-section">
+      <h2>What to do first</h2>
+      {% if sections.actions %}
+        {% for item in sections.actions %}
+          {% if item.visible %}
+          <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
+            {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
+            {% if item.due %}<span class="mono doc-due">Due {{ item.due }}</span>{% endif %}
+            {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+            {% if role != 'successor' %}
+              {% for lbl in item.labels %}
+              <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
+              {% endfor %}
+            {% endif %}
+            {% for c in item.cites %}
+            <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
+            {% endfor %}
+          </p>
+          {% else %}
+          <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <p class="meta doc-empty">No approved items in this section.</p>
+      {% endif %}
+      </section>
+
+      <section id="sec-decisions" class="doc-section">
+      <h2>Decisions and why</h2>
+      {% if sections.decisions %}
+        {% for item in sections.decisions %}
+          {% if item.visible %}
+          <p class="item item--{{ item.basis }}" data-claim-id="{{ item.id }}">
+            {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
+            {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+            {% if role != 'successor' %}
+              {% for lbl in item.labels %}
+              <span class="tag{% if lbl in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ lbl|capitalize }}</span>
+              {% endfor %}
+            {% endif %}
+            {% for c in item.cites %}
+            <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
+            {% endfor %}
+          </p>
+          {% else %}
+          <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <p class="meta doc-empty">No approved items in this section.</p>
+      {% endif %}
+      </section>
+
+      {% if sections.history %}
+      <section id="sec-history" class="doc-section">
+      <h3 class="doc-history-heading">History</h3>
+        {% for item in sections.history %}
+          {% if item.visible %}
+          <p class="item item--{{ item.basis }} doc-history-item" data-claim-id="{{ item.id }}">
+            {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
+            <span class="meta" style="font-size:12px">(Superseded)</span>
+            {% for c in item.cites %}
+            <a class="cite" href="/case/{{ case.id }}/claims/{{ item.id }}/source?line={{ c.line_id }}">{{ c.line_id.replace(':', '·') }}</a>
+            {% endfor %}
+          </p>
+          {% else %}
+          <div class="item item--redacted"><div class="redact redact--{{ ['a', 'b', 'c'][loop.index0 % 3] }}" role="img" aria-label="Item outside your clearance">Restricted</div></div>
+          {% endif %}
+        {% endfor %}
+      </section>
       {% endif %}
 
-      {% if role == 'successor' %}
-        {% if case.status == 'closed' or acknowledgement %}
-        <p class="meta" style="color:var(--sourced)">Acknowledged by {{ acknowledgement.by if acknowledgement else case.successor }}, {{ acknowledgement.at[:16].replace('T', ' ') if acknowledgement else 'today' }}. Case closed.</p>
-        {% else %}
-        <form method="post" action="/case/{{ case.id }}/acknowledge">
-          <button type="submit" class="btn btn--primary">Acknowledge receipt</button>
-        </form>
+      <div class="doc-footer-bar">
+        {% if latest_version and latest_version.n > 0 %}
+        <div class="doc-footer-actions">
+          <a href="/case/{{ case.id }}/handover.md" class="btn btn--quiet">Download Markdown</a>
+          <a href="/case/{{ case.id }}/handover/print" target="_blank" class="btn btn--quiet">Open print page</a>
+        </div>
+        <p class="aside" style="margin-bottom:var(--s3)">Approved by {{ latest_version.approved_by }}, version {{ latest_version.n }}, {{ latest_version.approved_at[:16].replace('T', ' ') }} UTC.</p>
         {% endif %}
-      {% elif role in ['lead', 'approver'] %}
-        <form method="post" action="/case/{{ case.id }}/approve-handover">
-          <button type="submit" class="btn btn--primary">Approve handover</button>
-        </form>
-      {% endif %}
-    </div>
+
+        {% if role == 'successor' %}
+          {% if case.status == 'closed' or acknowledgement %}
+          <p class="meta" style="color:var(--attested);font-weight:500">Acknowledged by {{ acknowledgement.by if acknowledgement else case.successor }}, {{ acknowledgement.at[:16].replace('T', ' ') if acknowledgement else 'today' }}. Case closed.</p>
+          {% else %}
+          <form method="post" action="/case/{{ case.id }}/acknowledge">
+            <button type="submit" class="btn btn--primary">Acknowledge receipt</button>
+          </form>
+          {% endif %}
+        {% elif role in ['lead', 'approver'] %}
+          <form method="post" action="/case/{{ case.id }}/approve-handover">
+            <button type="submit" class="btn btn--primary">Approve handover</button>
+          </form>
+        {% endif %}
+      </div>
+    </article>
   </div>
   {% endif %}
 </div>

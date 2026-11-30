@@ -4,76 +4,99 @@
 {% block title %}Gaps - Baton{% endblock %}
 
 {% block content %}
-<div style="padding-top:var(--s4);max-width:840px">
-  <div style="margin-bottom:var(--s6)">
-    <h1 class="h1">Gaps</h1>
-    <p class="meta" style="margin-top:var(--s1)">Missing owners, undefined decisions, and open questions that need the leaver's answer.</p>
-  </div>
+<div class="page-shell page-shell--medium">
+  <header class="hero-header-compact">
+    <div class="hero-title-row">
+      <h1 class="h1">Gaps</h1>
+      {% if gaps %}
+        {% set open_count = gaps|selectattr('status', 'ne', 'answered')|list|length %}
+        {% set answered_count = gaps|length - open_count %}
+        <span class="hero-stat-pill num">{{ open_count }} open &middot; {{ answered_count }} answered</span>
+      {% endif %}
+    </div>
+    <p class="hero-subtitle">Missing owners, undefined decisions, and open questions that need the leaver's answer.</p>
+  </header>
 
   {% if csv_rule_skipped_message %}
-  <div class="banner" style="margin-bottom:var(--s6)">
+  <div class="banner" style="margin-bottom:var(--s4)">
     {{ csv_rule_skipped_message }}
   </div>
   {% endif %}
 
   {% if not counts.has_run %}
-  <div class="banner" style="margin-top:var(--s4)">
+  <div class="banner">
     Nothing has been extracted yet. Build the handover from the Sources page.
   </div>
   {% elif gaps %}
-  <div style="display:flex;flex-direction:column;gap:var(--s6)">
+  <div class="gaps-list">
     {% for g in gaps %}
-    <div class="gap" id="gap-{{ g.id }}">
-      <div class="q">{{ g.question }}</div>
-      <p class="meta" style="margin-bottom:var(--s3)">{{ g.why }}</p>
+    <article class="gap card-surface gap-card {% if g.status == 'answered' %}gap-card--answered{% else %}gap-card--open{% endif %}" id="gap-{{ g.id }}">
+      <div class="gap-card-head">
+        <span class="gap-status-pill {% if g.status == 'answered' %}gap-status-pill--answered{% else %}gap-status-pill--open{% endif %}">
+          {% if g.status == 'answered' %}Answered{% else %}Open question{% endif %}
+        </span>
+        <span class="mono gap-id-label">Gap #{{ g.id }}</span>
+      </div>
+
+      <h2 class="q gap-question">{{ g.question }}</h2>
+      <p class="gap-why">{{ g.why }}</p>
+
       {% if g.cited_lines %}
+      <div class="gap-quotes">
         {% for cl in g.cited_lines %}
-        <div class="quote">{{ cl.line_id.replace(':', '·') }} &nbsp;{{ cl.text }}</div>
+        <div class="quote"><span class="quote-id">{{ cl.line_id.replace(':', '·') }}</span><span>{{ cl.text }}</span></div>
         {% endfor %}
+      </div>
       {% endif %}
 
-      {% if g.status == 'answered' and g.answer_claim %}
-      <div style="margin-top:var(--s4)">
-        {{ m.claim_card(g.answer_claim, persona=role) }}
-        <p class="meta" style="margin-top:var(--s2);color:var(--attested)">Attested claims do not go stale automatically: there is no source line to compare.</p>
+      <div class="gap-resolution">
+        {% if g.status == 'answered' and g.answer_claim %}
+        <div class="gap-answer-wrap">
+          {{ m.claim_card(g.answer_claim, persona=role) }}
+          <p class="gap-attested-note">Attested claims do not go stale automatically: there is no source line to compare.</p>
+        </div>
+        {% elif role in ['leaver', 'lead'] %}
+        <form method="post" action="/case/{{ case.id }}/gaps/{{ g.id }}/answer" class="gap-answer-form">
+          <div style="margin-bottom:var(--s3)">
+            <label class="lbl" for="ans-text-{{ g.id }}">Answer</label>
+            <textarea id="ans-text-{{ g.id }}" name="text" class="field" required style="min-height:64px" placeholder="Write the factual answer to be recorded as an attested claim..."></textarea>
+          </div>
+          <div class="gap-form-row">
+            <div class="gap-form-col">
+              <label class="lbl" for="ans-type-{{ g.id }}">Type</label>
+              <select id="ans-type-{{ g.id }}" name="type" class="field field--sm">
+                <option value="Decision" {% if 'Who owns' not in g.question %}selected{% endif %}>Decision</option>
+                <option value="Owner" {% if 'Who owns' in g.question %}selected{% endif %}>Owner</option>
+                <option value="NextAction">NextAction</option>
+                <option value="Risk">Risk</option>
+                <option value="Dependency">Dependency</option>
+                <option value="OpenQuestion">OpenQuestion</option>
+              </select>
+            </div>
+            <div class="gap-form-col">
+              <label class="lbl" for="ans-label-{{ g.id }}">Clearance label</label>
+              <select id="ans-label-{{ g.id }}" name="label" class="field field--sm">
+                {% for l in allowed_labels %}
+                <option value="{{ l }}" {% if l in g.labels %}selected{% endif %}>{{ l|capitalize }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="gap-form-submit">
+              <button type="submit" class="btn btn--primary">Record answer</button>
+            </div>
+          </div>
+        </form>
+        {% else %}
+        <p class="gap-waiting-note">Waiting for leaver or approver to answer.</p>
+        {% endif %}
       </div>
-      {% elif role in ['leaver', 'lead'] %}
-      <form method="post" action="/case/{{ case.id }}/gaps/{{ g.id }}/answer" style="margin-top:var(--s4);max-width:540px">
-        <div style="margin-bottom:var(--s3)">
-          <label class="lbl" for="ans-text-{{ g.id }}">Answer</label>
-          <textarea id="ans-text-{{ g.id }}" name="text" class="field" required style="width:100%;min-height:56px"></textarea>
-        </div>
-        <div style="display:flex;gap:var(--s3);margin-bottom:var(--s3);flex-wrap:wrap">
-          <div style="flex:1;min-width:140px">
-            <label class="lbl" for="ans-type-{{ g.id }}">Type</label>
-            <select id="ans-type-{{ g.id }}" name="type" class="field field--sm" style="width:100%">
-              <option value="Decision" {% if 'Who owns' not in g.question %}selected{% endif %}>Decision</option>
-              <option value="Owner" {% if 'Who owns' in g.question %}selected{% endif %}>Owner</option>
-              <option value="NextAction">NextAction</option>
-              <option value="Risk">Risk</option>
-              <option value="Dependency">Dependency</option>
-              <option value="OpenQuestion">OpenQuestion</option>
-            </select>
-          </div>
-          <div style="flex:1;min-width:140px">
-            <label class="lbl" for="ans-label-{{ g.id }}">Clearance label</label>
-            <select id="ans-label-{{ g.id }}" name="label" class="field field--sm" style="width:100%">
-              {% for l in allowed_labels %}
-              <option value="{{ l }}" {% if l in g.labels %}selected{% endif %}>{{ l|capitalize }}</option>
-              {% endfor %}
-            </select>
-          </div>
-        </div>
-        <button type="submit" class="btn btn--primary">Record answer</button>
-      </form>
-      {% else %}
-      <p class="meta" style="margin-top:var(--s3)">Waiting for leaver or approver to answer.</p>
-      {% endif %}
-    </div>
+    </article>
     {% endfor %}
   </div>
   {% else %}
-  <p class="meta" style="margin-top:var(--s6)">No gaps found.</p>
+  <div class="card-surface empty-state-surface">
+    <p class="meta-readable">No gaps found.</p>
+  </div>
   {% endif %}
 </div>
 {% endblock %}

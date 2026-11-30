@@ -918,6 +918,53 @@ function initShellGlass() {
       specularWidth: 2,
     }, 'shell');
   }
+
+  const handoverToc = document.getElementById('handover-toc');
+  if (handoverToc) {
+    mountPatternC(handoverToc, {
+      radius: 16,
+      refraction: 20,
+      bezel: 0.45,
+      curvature: 3.5,
+      chroma: 0.12,
+      blur: 1.4,
+      specular: 0.56,
+      specularWidth: 1.5,
+    }, 'shell');
+  }
+}
+
+// 5c. Handover Table of Contents Scroll-Spy
+function initHandoverToc() {
+  const toc = document.getElementById('handover-toc');
+  if (!toc || toc.dataset.bound) return;
+  toc.dataset.bound = '1';
+
+  const links = Array.from(toc.querySelectorAll('.toc-link[data-toc-target]'));
+  const targets = links
+    .map((l) => document.getElementById(l.dataset.tocTarget))
+    .filter(Boolean);
+  if (!targets.length) return;
+
+  const setActive = (id) => {
+    links.forEach((l) => l.classList.toggle('active', l.dataset.tocTarget === id));
+  };
+
+  links.forEach((l) => {
+    l.addEventListener('click', () => setActive(l.dataset.tocTarget));
+  });
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    const obs = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          setActive(e.target.id);
+          break;
+        }
+      }
+    }, { rootMargin: '-84px 0px -65% 0px', threshold: 0 });
+    targets.forEach((t) => obs.observe(t));
+  }
 }
 
 // 5b. Account Menu Popover
@@ -954,6 +1001,7 @@ function setupAll() {
   initMobileMore();
   initShellGlass();
   initClaimsControls();
+  initHandoverToc();
   initDrawerInteractions();
   scrollCitedToCenter();
   initKeyboardTriage();

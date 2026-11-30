@@ -1,16 +1,145 @@
-{% extends "base.html" %}
-
-{% block title %}Handover Document &middot; {{ case.name }} &middot; Baton{% endblock %}
-
-{% block content %}
-<div class="print-wrap" style="padding-top:var(--s4);max-width:680px">
-  <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:var(--s6)">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handover Document &middot; {{ case.name }} &middot; Baton</title>
+<style>
+  :root {
+    --paper: #FFFFFF;
+    --ink: #111318;
+    --ink-2: #3A3F47;
+    --ink-3: #5D6470;
+    --rule: #E2E6EC;
+    --sourced: #1D1D1F;
+    --attested: #137333;
+    --inferred: #9A5000;
+    --conflict: #C92A2A;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    --serif: "Newsreader", Georgia, serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 15px/24px var(--sans);
+  }
+  .print-wrap {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+  }
+  .print-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 20px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .h1 {
+    margin: 0;
+    font: 700 28px/34px var(--sans);
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .meta {
+    margin: 6px 0 0;
+    font: 400 13px/18px var(--sans);
+    color: var(--ink-3);
+  }
+  .btn-print {
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: #FFFFFF;
+    font: 500 13px/1 var(--sans);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .doc {
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 27px;
+  }
+  .doc h2 {
+    font-family: var(--serif);
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 600;
+    margin: 28px 0 12px;
+    color: var(--ink);
+  }
+  .doc h2:first-child { margin-top: 0; }
+  .doc h3 {
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 500;
+    margin: 24px 0 10px;
+    color: var(--ink-2);
+  }
+  .doc .item {
+    margin: 0 0 14px;
+    padding-left: 14px;
+    border-left: 3px solid var(--sourced);
+  }
+  .doc .item--attested { border-left-style: double; border-left-color: var(--attested); border-left-width: 4px; }
+  .doc .item--inferred { border-left-style: dashed; border-left-color: var(--inferred); }
+  .doc .item--conflict { border-left-color: var(--conflict); }
+  .basis {
+    display: inline-block;
+    margin-left: 6px;
+    font: 600 11px/16px var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+  }
+  .basis--attested { color: var(--attested); }
+  .basis--inferred { color: var(--inferred); }
+  .basis--conflict { color: var(--conflict); }
+  .cite {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+    background: #F6F8FA;
+    font: 500 11px/16px var(--mono);
+    color: var(--ink-2);
+  }
+  .mono { font-family: var(--mono); }
+  .print-footer {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+    font: 400 12px/18px var(--sans);
+    color: var(--ink-3);
+  }
+  @media print {
+    .btn-print { display: none !important; }
+    .print-wrap { max-width: 100%; padding: 0; }
+    .item { break-inside: avoid; page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="print-wrap">
+  <div class="print-head">
     <div>
       <h1 class="h1">Handover Document</h1>
-      <p class="meta" style="margin-top:var(--s1)">{{ case.name }} &middot; Filtered to your clearance</p>
+      <p class="meta">{{ case.name }} &middot; Filtered to your clearance</p>
     </div>
     <div>
-      <button type="button" class="btn btn--primary" onclick="window.print()">Print or save as PDF</button>
+      <button type="button" class="btn btn--primary btn-print" onclick="window.print()">Print or save as PDF</button>
     </div>
   </div>
 
@@ -28,7 +157,7 @@
       </p>
       {% endfor %}
     {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
+      <p class="meta">No approved items in this section.</p>
     {% endif %}
 
     <h2>What is at risk</h2>
@@ -48,7 +177,7 @@
       </p>
       {% endfor %}
     {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
+      <p class="meta">No approved items in this section.</p>
     {% endif %}
 
     <h2>What depends on what</h2>
@@ -64,7 +193,7 @@
       </p>
       {% endfor %}
     {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
+      <p class="meta">No approved items in this section.</p>
     {% endif %}
 
     <h2>What is open</h2>
@@ -89,7 +218,7 @@
       </p>
       {% endfor %}
     {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
+      <p class="meta">No approved items in this section.</p>
     {% endif %}
 
     <h2>What to do first</h2>
@@ -106,7 +235,7 @@
       </p>
       {% endfor %}
     {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
+      <p class="meta">No approved items in this section.</p>
     {% endif %}
 
     <h2>Decisions and why</h2>
@@ -122,12 +251,12 @@
       </p>
       {% endfor %}
     {% else %}
-      <p class="meta" style="font-family:var(--sans);font-size:14px">No approved items in this section.</p>
+      <p class="meta">No approved items in this section.</p>
     {% endif %}
 
     {% set vis_history = sections.history|selectattr('visible')|list %}
     {% if vis_history %}
-    <h3 style="font:500 20px/26px var(--serif);margin:var(--s6) 0 var(--s3);color:var(--ink-2)">History</h3>
+    <h3>History</h3>
       {% for item in vis_history %}
       <p class="item item--{{ item.basis }}" style="color:var(--ink-3)">
         {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
@@ -139,9 +268,10 @@
       {% endfor %}
     {% endif %}
 
-    <footer class="print-footer" style="margin-top:var(--s8);padding-top:var(--s4);border-top:1px solid var(--rule)">
+    <footer class="print-footer">
       <p class="aside">Handover version {{ latest_version.n }}, approved by {{ latest_version.approved_by }}, {{ latest_version.approved_at[:16].replace('T', ' ') }} UTC. Exported for {{ principal.name }}, {{ export_time }} UTC.</p>
     </footer>
   </div>
 </div>
-{% endblock %}
+</body>
+</html>

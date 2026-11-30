@@ -4,42 +4,69 @@
 {% block title %}Conflicts - Baton{% endblock %}
 
 {% block content %}
-<div style="padding-top:var(--s4);max-width:960px">
-  <div style="margin-bottom:var(--s6)">
-    <h1 class="h1">Conflicts</h1>
-    <p class="meta" style="margin-top:var(--s1)">Disagreements found across sources. The approver decides.</p>
-  </div>
+<div class="page-shell page-shell--wide">
+  <header class="hero-header-compact">
+    <div class="hero-title-row">
+      <h1 class="h1">Conflicts</h1>
+      {% if conflicts %}
+      <span class="hero-stat-pill num">{{ conflicts|length }} {{ 'conflict' if conflicts|length == 1 else 'conflicts' }}</span>
+      {% endif %}
+    </div>
+    <p class="hero-subtitle">Disagreements found across sources. The approver decides.</p>
+  </header>
 
   {% if not counts.has_run %}
-  <div class="banner" style="margin-top:var(--s4)">
+  <div class="banner">
     Nothing has been extracted yet. Build the handover from the Sources page.
   </div>
   {% elif conflicts %}
-  <div style="display:flex;flex-direction:column;gap:var(--s8);margin-top:var(--s6)">
+  <div class="conflicts-stack">
     {% for cf in conflicts %}
-    <div style="border-top:1px solid var(--ink);padding-top:var(--s4)">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s3)">
-        <span class="mono" style="font-size:12px;color:var(--ink-2)">Conflict #{{ cf.id }} {% if cf.possible %}(Possible){% endif %}</span>
-        <div>
+    <section class="card-surface conflict-group" aria-label="Conflict {{ cf.id }}">
+      <div class="conflict-group-head">
+        <div class="conflict-head-left">
+          <span class="conflict-dot" aria-hidden="true"></span>
+          <span class="mono conflict-id-title">Conflict #{{ cf.id }}</span>
+          {% if cf.possible %}<span class="conflict-possible-pill">Possible</span>{% endif %}
+        </div>
+        <div class="conflict-head-tags">
           {% for l in cf.labels %}
           {{ m.tag(l, is_restricted=(l in ['finance', 'hr'])) }}
           {% endfor %}
         </div>
       </div>
-      <div class="cols">
-        <div>{{ m.claim_card(cf.claim_a_data, persona=role) }}</div>
-        <div>{{ m.claim_card(cf.claim_b_data, persona=role) }}</div>
+
+      <div class="cols conflict-cols">
+        <div class="conflict-pane">
+          <div class="conflict-pane-label">Position A</div>
+          {{ m.claim_card(cf.claim_a_data, persona=role) }}
+        </div>
+        <div class="conflict-bridge" aria-hidden="true">
+          <span class="conflict-vs-pill">VS</span>
+        </div>
+        <div class="conflict-pane">
+          <div class="conflict-pane-label">Position B</div>
+          {{ m.claim_card(cf.claim_b_data, persona=role) }}
+        </div>
       </div>
-      <p class="meta" style="margin-top:var(--s2)">Baton does not pick one. The approver decides.</p>
-    </div>
+
+      <div class="conflict-group-foot">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Baton does not pick one. The approver decides.</span>
+      </div>
+    </section>
     {% endfor %}
   </div>
   {% else %}
-  <p class="meta" style="margin-top:var(--s6)">No conflicts found.</p>
+  <div class="card-surface empty-state-surface">
+    <p class="meta-readable">No conflicts found.</p>
+  </div>
   {% endif %}
 
   {% if restricted_count > 0 %}
-  <p class="meta" style="margin-top:var(--s6)">{{ restricted_count }} items are outside your clearance. Ask the approver, {{ case.approver or 'Divya Menon' }}.</p>
+  <div class="ledger-footer-surface">
+    <p class="meta-readable">{{ restricted_count }} items are outside your clearance. Ask the approver, {{ case.approver or 'Divya Menon' }}.</p>
+  </div>
   {% endif %}
 </div>
 {% endblock %}
