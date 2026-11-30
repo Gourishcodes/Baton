@@ -1,88 +1,121 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 
 {% block title %}Trust - Baton{% endblock %}
 
 {% block content %}
-<div style="padding-top:var(--s4);max-width:960px">
-  <div style="margin-bottom:var(--s6)">
-    <h1 class="h1">Trust</h1>
-    <p class="meta" style="margin-top:var(--s1)">Verification, leak detection, and accuracy evaluation.</p>
+<div class="page-shell">
+  <header class="hero-header-compact">
+    <div class="hero-title-row">
+      <h1 class="h1">Trust</h1>
+      <span class="hero-stat-pill {% if leak_total == 0 %}trust-pill--pass{% else %}trust-pill--fail{% endif %}">
+        {{ 'Leak check: PASS' if leak_total == 0 else 'Leak check: FAIL (' ~ leak_total ~ ')' }}
+      </span>
+    </div>
+    <p class="hero-subtitle">Verification, leak detection, and accuracy evaluation.</p>
+  </header>
+
+  <!-- Large Headline Pass/Fail Results First -->
+  <div class="trust-verdict-grid">
+    <section class="card-surface trust-verdict-card {% if leak_total == 0 %}trust-verdict--pass{% else %}trust-verdict--fail{% endif %}" aria-label="Leak test summary">
+      <div class="trust-card-top">
+        <span class="trust-kicker">Access Control &amp; Leak Check</span>
+        <span class="trust-status-badge {% if leak_total == 0 %}trust-status-badge--pass{% else %}trust-status-badge--fail{% endif %}">
+          {% if leak_total == 0 %}PASS{% else %}FAIL{% endif %}
+        </span>
+      </div>
+
+      <div class="trust-metric-row">
+        <div class="counter num">{{ leak_total }}</div>
+        <div>
+          <div class="counter-label">Planted strings found in views the role may not see</div>
+          <p class="trust-metric-sub">
+            {% if case and case.id != 1 %}
+            For new cases, only the access function protects restricted text and not the string scan.
+            {% else %}
+            {{ leak_scanned_summary }}.
+            {% endif %}
+          </p>
+        </div>
+      </div>
+
+      <div class="trust-honesty-bar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>A strong check, not a proof.</span>
+      </div>
+    </section>
+
+    <section class="card-surface trust-verdict-card" aria-label="Accuracy evaluation summary">
+      {% if case and case.id != 1 %}
+      <div class="trust-card-top">
+        <span class="trust-kicker">Accuracy Evaluation</span>
+        <span class="trust-status-badge trust-status-badge--neutral">Case {{ case.id }}</span>
+      </div>
+      <p class="meta-readable" style="margin-top:var(--s2)">No accuracy figure exists for this case. Every claim is citation-checked by code and starts Pending.</p>
+      {% elif eval_results %}
+        {% set traps_passed = eval_results.traps|selectattr('pass')|list|length %}
+        {% set traps_total = eval_results.traps|length %}
+        {% set eval_ok = (traps_passed == traps_total and eval_results.citation_validity.rate >= 0.99) %}
+      <div class="trust-card-top">
+        <span class="trust-kicker">Accuracy &amp; Trap Evaluation</span>
+        <span class="trust-status-badge {% if eval_ok %}trust-status-badge--pass{% else %}trust-status-badge--warn{% endif %}">
+          {% if eval_ok %}PASS{% else %}CHECK{% endif %}
+        </span>
+      </div>
+
+      <div class="trust-eval-stats">
+        <div class="trust-stat-box">
+          <div class="trust-stat-num num">{{ eval_results.recall.matched }}/{{ eval_results.recall.total }}</div>
+          <div class="trust-stat-lbl">Recall</div>
+        </div>
+        <div class="trust-stat-box">
+          <div class="trust-stat-num num">{{ eval_results.precision.matched }}/{{ eval_results.precision.total }}</div>
+          <div class="trust-stat-lbl">Precision</div>
+        </div>
+        <div class="trust-stat-box">
+          <div class="trust-stat-num num">{{ "%.0f"|format(eval_results.citation_validity.rate * 100) }}%</div>
+          <div class="trust-stat-lbl">Valid cites</div>
+        </div>
+        <div class="trust-stat-box">
+          <div class="trust-stat-num num">{{ traps_passed }}/{{ traps_total }}</div>
+          <div class="trust-stat-lbl">Traps passed</div>
+        </div>
+      </div>
+
+      <div class="trust-honesty-bar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Synthetic data written by the team with Claude. Small sample. Not a benchmark.</span>
+      </div>
+      {% else %}
+      <div class="trust-card-top">
+        <span class="trust-kicker">Accuracy &amp; Trap Evaluation</span>
+        <span class="trust-status-badge trust-status-badge--neutral">Not yet run</span>
+      </div>
+      <p class="meta-readable" style="margin-top:var(--s2)">Run the accuracy check below to evaluate recall, precision, citation validity, and trap rules.</p>
+      <div class="trust-honesty-bar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Synthetic data written by the team with Claude. Small sample. Not a benchmark.</span>
+      </div>
+      {% endif %}
+    </section>
   </div>
 
-  <div class="cols">
-    <div>
-      <div class="counter">{{ leak_total }}</div>
-      <div class="counter-label">Planted strings found in views the role may not see</div>
-      {% if case and case.id != 1 %}
-      <p class="meta" style="margin-top:var(--s2)">For new cases, only the access function protects restricted text and not the string scan.</p>
-      {% else %}
-      <p class="meta" style="margin-top:var(--s2)">{{ leak_scanned_summary }}. A strong check, not a proof.</p>
+  <!-- Interactive Re-run Controls -->
+  <div class="card-surface trust-actions-card">
+    <div class="trust-actions-copy">
+      <div class="trust-actions-title">Live verification checks</div>
+      <p class="meta-readable">Re-run leak scanning across personas or re-score extraction accuracy on demand.</p>
+    </div>
+    <div class="trust-actions-btns">
+      <form method="post" action="/trust/leak-test">
+        <button class="btn btn--primary" type="submit" hx-post="/trust/leak-test" hx-target="#leak-test-result" hx-swap="innerHTML">Run leak test</button>
+      </form>
+      {% if not case or case.id == 1 %}
+      <form method="post" action="/trust/eval">
+        <button class="btn" type="submit" hx-post="/trust/eval" hx-target="#eval-result" hx-swap="innerHTML">Run accuracy check</button>
+      </form>
       {% endif %}
     </div>
-    {% if case and case.id != 1 %}
-    <div class="banner">
-      No accuracy figure exists for this case. Every claim is citation-checked by code and starts Pending.
-    </div>
-    {% else %}
-    <table class="tbl">
-      <thead><tr><th>Measure</th><th class="num">Result</th></tr></thead>
-      <tbody>
-        {% if eval_results %}
-        <tr><td>Recall against the answer key</td><td class="num">{{ eval_results.recall.matched }} of {{ eval_results.recall.total }}</td></tr>
-        <tr><td>Claims matching a key fact</td><td class="num">{{ eval_results.precision.matched }} of {{ eval_results.precision.total }}</td></tr>
-        <tr><td>Citations that resolve to a real line</td><td class="num">{{ "%.0f"|format(eval_results.citation_validity.rate * 100) }}%</td></tr>
-        {% for trap in eval_results.traps %}
-        <tr><td>{{ trap.id }}: {{ trap.name }}</td><td class="num">{{ "Pass" if trap.pass else "Fail" }}</td></tr>
-        {% endfor %}
-        {% else %}
-        <tr><td>Recall against the answer key</td><td class="num">Not yet run</td></tr>
-        <tr><td>Claims matching a key fact</td><td class="num">Not yet run</td></tr>
-        <tr><td>Citations that resolve to a real line</td><td class="num">Not yet run</td></tr>
-        {% endif %}
-      </tbody>
-    </table>
-    {% endif %}
-  </div>
-
-  <p class="meta" style="margin-top:var(--s4)">A strong check, not a proof.</p>
-  <p class="meta" style="margin-top:var(--s1)">Synthetic data written by the team with Claude. Small sample. Not a benchmark.</p>
-
-  {% if dropped_claims %}
-  <div style="margin-top:var(--s8)">
-    <h2 class="h2">Dropped by rules ({{ dropped_claims|length }})</h2>
-    <p class="meta" style="margin-top:var(--s1);margin-bottom:var(--s4)">Claims filtered out by deterministic verification rules before review.</p>
-    <div style="overflow-x:auto">
-    <table class="tbl">
-      <thead>
-        <tr>
-          <th>Claim text</th>
-          <th>Cited lines</th>
-          <th>Reason</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for d in dropped_claims %}
-        <tr>
-          <td>{{ d.text }}</td>
-          <td><span class="mono">{{ d.cites|map('replace', ':', '·')|join(', ') if d.cites is iterable and d.cites is not string else d.cites }}</span></td>
-          <td><span class="meta">{{ d.reason }}</span></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    </div>
-  </div>
-  {% endif %}
-
-  <div style="margin-top:var(--s8);display:flex;gap:var(--s4)">
-    <form method="post" action="/trust/leak-test">
-      <button class="btn" type="submit" hx-post="/trust/leak-test" hx-target="#leak-test-result" hx-swap="innerHTML">Run leak test</button>
-    </form>
-    {% if not case or case.id == 1 %}
-    <form method="post" action="/trust/eval">
-      <button class="btn" type="submit" hx-post="/trust/eval" hx-target="#eval-result" hx-swap="innerHTML">Run accuracy check</button>
-    </form>
-    {% endif %}
   </div>
 
   <div id="leak-test-result">
@@ -96,5 +129,67 @@
       {% include "_eval_result.html" %}
     {% endif %}
   </div>
+
+  <!-- Detailed Breakdown Below -->
+  {% if not case or case.id == 1 %}
+  <section class="card-surface trust-detail-card" aria-label="Evaluation details">
+    <div class="trust-detail-head">
+      <h2 class="h2">Evaluation measures &amp; trap suite</h2>
+    </div>
+    <div class="sources-table-scroll">
+      <table class="tbl">
+        <thead><tr><th>Measure</th><th class="num">Result</th></tr></thead>
+        <tbody>
+          {% if eval_results %}
+          <tr><td>Recall against the answer key</td><td class="num mono">{{ eval_results.recall.matched }} of {{ eval_results.recall.total }}</td></tr>
+          <tr><td>Claims matching a key fact</td><td class="num mono">{{ eval_results.precision.matched }} of {{ eval_results.precision.total }}</td></tr>
+          <tr><td>Citations that resolve to a real line</td><td class="num mono">{{ "%.0f"|format(eval_results.citation_validity.rate * 100) }}%</td></tr>
+          {% for trap in eval_results.traps %}
+          <tr>
+            <td><span class="mono" style="font-size:12px;color:var(--ink-3)">{{ trap.id }}</span> &nbsp;{{ trap.name }}</td>
+            <td class="num">
+              <span class="trust-trap-pill {% if trap.pass %}trust-trap-pill--pass{% else %}trust-trap-pill--fail{% endif %}">{{ "Pass" if trap.pass else "Fail" }}</span>
+            </td>
+          </tr>
+          {% endfor %}
+          {% else %}
+          <tr><td>Recall against the answer key</td><td class="num">Not yet run</td></tr>
+          <tr><td>Claims matching a key fact</td><td class="num">Not yet run</td></tr>
+          <tr><td>Citations that resolve to a real line</td><td class="num">Not yet run</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if dropped_claims %}
+  <section class="card-surface trust-detail-card" aria-label="Dropped by rules">
+    <div class="trust-detail-head">
+      <h2 class="h2">Dropped by rules ({{ dropped_claims|length }})</h2>
+      <p class="meta-readable" style="margin-top:4px">Claims filtered out by deterministic verification rules before review.</p>
+    </div>
+    <div class="sources-table-scroll">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Claim text</th>
+            <th>Cited lines</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in dropped_claims %}
+          <tr>
+            <td>{{ d.text }}</td>
+            <td><span class="mono">{{ d.cites|map('replace', ':', '·')|join(', ') if d.cites is iterable and d.cites is not string else d.cites }}</span></td>
+            <td><span class="tag">{{ d.reason }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

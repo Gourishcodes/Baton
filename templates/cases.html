@@ -1,82 +1,85 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 
 {% block title %}Cases - Baton{% endblock %}
 
 {% block content %}
-<div style="padding-top:var(--s4);max-width:960px">
-  <div style="margin-bottom:var(--s6)">
-    <h1 class="h1">Cases</h1>
-    <p class="meta" style="margin-top:var(--s1)">Handover cases you belong to.</p>
-  </div>
+<div class="page-shell">
+  <header class="hero-header-compact">
+    <div class="hero-title-row">
+      <h1 class="h1">Cases</h1>
+      <span class="hero-stat-pill num">{{ cases|length }} {{ 'case' if cases|length == 1 else 'cases' }}</span>
+    </div>
+    <p class="hero-subtitle">Handover cases you belong to.</p>
+  </header>
 
   {% if error %}
-  <div class="banner" style="margin-bottom:var(--s6)">
+  <div class="banner" style="margin-bottom:var(--s4)">
     {{ error }}
   </div>
   {% endif %}
 
-  <div style="overflow-x:auto;margin-bottom:var(--s8)">
-  <table class="tbl">
-    <thead>
-      <tr>
-        <th>Case</th>
-        <th>Your role</th>
-        <th>Status</th>
-        <th>Created</th>
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for c in cases %}
-      <tr>
-        <td>
-          <a href="/case/{{ c.id }}/sources" style="font-weight:600">{{ c.name }}</a>
-          <div class="meta" style="font-size:12px">{{ c.leaver }} &rarr; {{ c.successor }}</div>
-        </td>
-        <td><span class="mono">{{ c.role|capitalize }}{% if c.is_owner %} (Owner){% endif %}</span></td>
-        <td><span class="mono">{{ c.status }}</span></td>
-        <td class="mono" style="font-size:12px">{{ c.created_at[:10] if c.created_at else '' }}</td>
-        <td>
-          <a href="/case/{{ c.id }}/sources" class="btn btn--quiet" style="height:28px;padding:2px 8px;font-size:12px">Open</a>
-          {% if c.is_owner and not user.is_demo and c.id != 1 %}
-          <form method="post" action="/case/{{ c.id }}/delete" style="display:inline" onsubmit="return confirm('Delete this case and all its data? This cannot be undone.');">
-            <button type="submit" class="btn btn--quiet" style="height:28px;padding:2px 8px;font-size:12px;color:var(--ink-2)">Delete</button>
+  <div class="cases-grid">
+    {% for c in cases %}
+    <article class="card-surface case-card">
+      <div class="case-card-top">
+        <div>
+          <a href="/case/{{ c.id }}/sources" class="case-card-title">{{ c.name }}</a>
+          <div class="case-card-flow">{{ c.leaver }} &rarr; {{ c.successor }}</div>
+        </div>
+        <span class="case-status-pill {% if c.status == 'closed' %}case-status-pill--closed{% else %}case-status-pill--open{% endif %}">
+          {{ c.status|capitalize }}
+        </span>
+      </div>
+
+      <div class="case-card-meta">
+        <span class="tag">{{ c.role|capitalize }}{% if c.is_owner %} (Owner){% endif %}</span>
+        <span class="mono case-created-date">Created {{ c.created_at[:10] if c.created_at else '' }}</span>
+      </div>
+
+      <div class="case-card-actions">
+        <a href="/case/{{ c.id }}/sources" class="btn btn--primary">Open case</a>
+        {% if c.is_owner and not user.is_demo and c.id != 1 %}
+        <div class="case-danger-zone">
+          <form method="post" action="/case/{{ c.id }}/delete" style="margin:0" onsubmit="return confirm('Delete this case and all its data? This cannot be undone.');">
+            <button type="submit" class="btn btn--danger">Delete</button>
           </form>
-          {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+        </div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
   </div>
 
   {% if user and user.is_demo %}
-  <div class="banner" style="max-width:480px">
+  <div class="banner" style="margin-top:var(--s6)">
     Demo accounts share a public password and cannot create new cases. Sign up for a real account to create your own case.
   </div>
   {% else %}
-  <div style="border-top:1px solid var(--ink);padding-top:var(--s6);max-width:480px">
-    <h2 class="h2" style="margin-bottom:var(--s4)">New case</h2>
-    <form method="post" action="/cases">
-      <div style="margin-bottom:var(--s3)">
-        <label class="lbl" for="case_name">Case name</label>
-        <input class="field field--sm" type="text" id="case_name" name="name" required placeholder="e.g. Platform Engineering Handover" style="width:100%">
-      </div>
-      <div style="margin-bottom:var(--s3)">
-        <label class="lbl" for="case_leaver">Leaver name</label>
-        <input class="field field--sm" type="text" id="case_leaver" name="leaver" required placeholder="e.g. Meera Joshi" style="width:100%">
-      </div>
-      <div style="margin-bottom:var(--s3)">
-        <label class="lbl" for="case_successor">Successor name</label>
-        <input class="field field--sm" type="text" id="case_successor" name="successor" required placeholder="e.g. Arjun Rao" style="width:100%">
-      </div>
-      <div style="margin-bottom:var(--s4)">
-        <label class="lbl" for="case_approver">Approver name</label>
-        <input class="field field--sm" type="text" id="case_approver" name="approver" required placeholder="e.g. Divya Menon" style="width:100%">
+  <section class="card-surface new-case-card" aria-labelledby="new-case-heading">
+    <h2 class="h2" id="new-case-heading" style="margin-bottom:var(--s4)">New case</h2>
+    <form method="post" action="/cases" class="new-case-form">
+      <div class="new-case-grid">
+        <div>
+          <label class="lbl" for="case_name">Case name</label>
+          <input class="field field--sm" type="text" id="case_name" name="name" required placeholder="e.g. Platform Engineering Handover">
+        </div>
+        <div>
+          <label class="lbl" for="case_leaver">Leaver name</label>
+          <input class="field field--sm" type="text" id="case_leaver" name="leaver" required placeholder="e.g. Meera Joshi">
+        </div>
+        <div>
+          <label class="lbl" for="case_successor">Successor name</label>
+          <input class="field field--sm" type="text" id="case_successor" name="successor" required placeholder="e.g. Arjun Rao">
+        </div>
+        <div>
+          <label class="lbl" for="case_approver">Approver name</label>
+          <input class="field field--sm" type="text" id="case_approver" name="approver" required placeholder="e.g. Divya Menon">
+        </div>
       </div>
       <button type="submit" class="btn btn--primary">Create case</button>
     </form>
-  </div>
+  </section>
   {% endif %}
 </div>
 {% endblock %}

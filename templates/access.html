@@ -4,87 +4,108 @@
 {% block title %}Access log &middot; {{ case.name }} &middot; Baton{% endblock %}
 
 {% block content %}
-<div style="padding-top:var(--s6);max-width:960px">
-  <div style="margin-bottom:var(--s6)">
-    <h1 class="h1">Access log</h1>
-    <p class="meta" style="margin-top:var(--s1)">Seen means delivered to the person's browser. It does not prove they read it.</p>
-  </div>
+<div class="page-shell">
+  <header class="hero-header-compact">
+    <div class="hero-title-row">
+      <h1 class="h1">Access log</h1>
+      {% if logs %}
+      <span class="hero-stat-pill num">{{ logs|length }} {{ 'entry' if logs|length == 1 else 'entries' }}</span>
+      {% endif %}
+    </div>
+    <p class="hero-subtitle">Seen means delivered to the person's browser. It does not prove they read it.</p>
+  </header>
 
-  <div style="margin-bottom:var(--s6)">
-    <form method="get" action="/case/{{ case.id }}/access" style="display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap">
-      <label for="label_select" class="lbl" style="font-size:16px;margin:0">Who has seen items labelled</label>
-      <select id="label_select" name="label" class="field field--sm" onchange="this.form.submit()" style="width:auto">
-        {% for l in available_labels %}
-        <option value="{{ l }}" {% if selected_label == l %}selected{% endif %}>{{ l }}</option>
-        {% endfor %}
-      </select>
-      <button type="submit" class="btn btn--quiet" style="margin-left:var(--s1)">Filter</button>
-    </form>
-  </div>
-
-  {% if who_has_seen %}
-  <div style="overflow-x:auto;margin-bottom:var(--s8)">
-    <table class="tbl" aria-label="People who have seen items labelled {{ selected_label }}">
-      <thead>
-        <tr>
-          <th>Person</th>
-          <th class="num">Views</th>
-          <th>Last seen</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for p in who_has_seen %}
-        <tr>
-          <td><b>{{ p.name }}</b> <span class="meta">&middot; {{ p.email }}</span></td>
-          <td class="num mono">{{ p.count }}</td>
-          <td><span class="mono">{{ p.last_seen }}</span></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="meta" style="margin-bottom:var(--s8)">No one has seen items labelled {{ selected_label }}.</p>
-  {% endif %}
-
-  <div style="margin-bottom:var(--s4)">
-    <h2 class="h2">Full access log</h2>
-    <p class="meta" style="margin-top:var(--s1)">Audit trail of items and labelled views delivered per response.</p>
-  </div>
-
-  {% if logs %}
-  <div style="overflow-x:auto">
-    <table class="tbl" aria-label="Access Log">
-      <thead>
-        <tr>
-          <th>Time</th>
-          <th>Person</th>
-          <th>Action</th>
-          <th>Route</th>
-          <th class="num">Items</th>
-          <th>Labels</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for l in logs %}
-        <tr>
-          <td><span class="mono">{{ l.at_formatted }}</span></td>
-          <td><b>{{ l.user_name }}</b></td>
-          <td><span class="tag">{{ l.action }}</span></td>
-          <td><span class="mono">{{ l.route }}</span></td>
-          <td class="num mono">{{ l.item_count }}</td>
-          <td>
-            {% for lb in l.labels %}
-            {{ m.tag(lb, is_restricted=(lb in ['finance', 'hr'])) }}
+  <!-- Label Filter & Who Has Seen Summary Card -->
+  <section class="card-surface access-card" aria-label="Label visibility filter">
+    <div class="access-filter-bar">
+      <form method="get" action="/case/{{ case.id }}/access" class="access-filter-form">
+        <label for="label_select" class="access-filter-label">Who has seen items labelled</label>
+        <div class="access-filter-controls">
+          <select id="label_select" name="label" class="field field--sm" onchange="this.form.submit()" style="width:auto;min-width:120px">
+            {% for l in available_labels %}
+            <option value="{{ l }}" {% if selected_label == l %}selected{% endif %}>{{ l }}</option>
             {% endfor %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="meta">No entries in the access log yet.</p>
-  {% endif %}
+          </select>
+          <button type="submit" class="btn btn--quiet">Filter</button>
+        </div>
+      </form>
+    </div>
+
+    {% if who_has_seen %}
+    <div class="sources-table-scroll">
+      <table class="tbl" aria-label="People who have seen items labelled {{ selected_label }}">
+        <thead>
+          <tr>
+            <th>Person</th>
+            <th class="num">Views</th>
+            <th>Last seen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in who_has_seen %}
+          <tr>
+            <td><b>{{ p.name }}</b> <span style="color:var(--ink-3)">&middot; {{ p.email }}</span></td>
+            <td class="num mono">{{ p.count }}</td>
+            <td><span class="mono">{{ p.last_seen }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="access-empty-inline">
+      <p class="meta-readable">No one has seen items labelled {{ selected_label }}.</p>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Full Audit Log Table -->
+  <section class="card-surface access-log-card" aria-labelledby="full-access-log-heading">
+    <div class="trust-detail-head">
+      <h2 class="h2" id="full-access-log-heading">Full access log</h2>
+      <p class="meta-readable" style="margin-top:4px">Audit trail of items and labelled views delivered per response.</p>
+    </div>
+
+    {% if logs %}
+    <div class="sources-table-scroll">
+      <table class="tbl" aria-label="Access Log">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Person</th>
+            <th>Action</th>
+            <th>Route</th>
+            <th class="num">Items</th>
+            <th>Labels</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in logs %}
+          <tr>
+            <td><span class="mono access-time">{{ l.at_formatted }}</span></td>
+            <td><b>{{ l.user_name }}</b></td>
+            <td>
+              <span class="tag {% if l.action == 'denied' %}access-tag--denied{% endif %}">{{ l.action }}</span>
+            </td>
+            <td><span class="mono access-route">{{ l.route }}</span></td>
+            <td class="num mono">{{ l.item_count }}</td>
+            <td>
+              <div class="source-labels-wrap">
+                {% for lb in l.labels %}
+                {{ m.tag(lb, is_restricted=(lb in ['finance', 'hr'])) }}
+                {% endfor %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="access-empty-inline">
+      <p class="meta-readable">No entries in the access log yet.</p>
+    </div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

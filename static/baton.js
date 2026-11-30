@@ -934,11 +934,43 @@ function initShellGlass() {
   }
 }
 
-// 5c. Handover Table of Contents Scroll-Spy
+// 5c. Handover Table of Contents Scroll-Spy & Phone Scroll Cues
 function initHandoverToc() {
   const toc = document.getElementById('handover-toc');
   if (!toc || toc.dataset.bound) return;
   toc.dataset.bound = '1';
+
+  const nav = document.getElementById('toc-nav') || toc.querySelector('.toc-nav');
+  const cueLeft = document.getElementById('toc-cue-left');
+  const cueRight = document.getElementById('toc-cue-right');
+
+  const updateTocCues = () => {
+    if (!nav || !cueLeft || !cueRight) return;
+    const overflow = nav.scrollWidth > nav.clientWidth + 2;
+    if (!overflow) {
+      cueLeft.hidden = true;
+      cueRight.hidden = true;
+      nav.style.maskImage = '';
+      nav.style.webkitMaskImage = '';
+      return;
+    }
+    const atLeft = nav.scrollLeft <= 4;
+    const atRight = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4;
+    cueLeft.hidden = atLeft;
+    cueRight.hidden = atRight;
+    const leftFade = atLeft ? 'black 0%' : 'transparent 0%, black 14px';
+    const rightFade = atRight ? 'black 100%' : 'black calc(100% - 14px), transparent 100%';
+    const mask = `linear-gradient(to right, ${leftFade}, ${rightFade})`;
+    nav.style.maskImage = mask;
+    nav.style.webkitMaskImage = mask;
+  };
+  if (nav) {
+    nav.addEventListener('scroll', updateTocCues, { passive: true });
+    window.addEventListener('resize', updateTocCues);
+    cueLeft?.addEventListener('click', () => nav.scrollBy({ left: -140, behavior: 'smooth' }));
+    cueRight?.addEventListener('click', () => nav.scrollBy({ left: 140, behavior: 'smooth' }));
+    requestAnimationFrame(updateTocCues);
+  }
 
   const links = Array.from(toc.querySelectorAll('.toc-link[data-toc-target]'));
   const targets = links

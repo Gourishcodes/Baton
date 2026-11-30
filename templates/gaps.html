@@ -56,36 +56,39 @@
           <p class="gap-attested-note">Attested claims do not go stale automatically: there is no source line to compare.</p>
         </div>
         {% elif role in ['leaver', 'lead', 'approver'] %}
-        <form method="post" action="/case/{{ case.id }}/gaps/{{ g.id }}/answer" class="gap-answer-form">
-          <div style="margin-bottom:var(--s3)">
-            <label class="lbl" for="ans-text-{{ g.id }}">Answer</label>
-            <textarea id="ans-text-{{ g.id }}" name="text" class="field" required style="min-height:64px" placeholder="Write the factual answer to be recorded as an attested claim..."></textarea>
-          </div>
-          <div class="gap-form-row">
-            <div class="gap-form-col">
-              <label class="lbl" for="ans-type-{{ g.id }}">Type</label>
-              <select id="ans-type-{{ g.id }}" name="type" class="field field--sm">
-                <option value="Decision" {% if 'Who owns' not in g.question %}selected{% endif %}>Decision</option>
-                <option value="Owner" {% if 'Who owns' in g.question %}selected{% endif %}>Owner</option>
-                <option value="NextAction">Next action</option>
-                <option value="Risk">Risk</option>
-                <option value="Dependency">Dependency</option>
-                <option value="OpenQuestion">Open question</option>
-              </select>
+        <details class="gap-answer-details">
+          <summary class="btn btn--primary gap-answer-toggle">Answer</summary>
+          <form method="post" action="/case/{{ case.id }}/gaps/{{ g.id }}/answer" class="gap-answer-form">
+            <div style="margin-bottom:var(--s3)">
+              <label class="lbl" for="ans-text-{{ g.id }}">Answer</label>
+              <textarea id="ans-text-{{ g.id }}" name="text" class="field" required style="min-height:64px" placeholder="Write the factual answer to be recorded as an attested claim..."></textarea>
             </div>
-            <div class="gap-form-col">
-              <label class="lbl" for="ans-label-{{ g.id }}">Clearance label</label>
-              <select id="ans-label-{{ g.id }}" name="label" class="field field--sm">
-                {% for l in allowed_labels %}
-                <option value="{{ l }}" {% if l in g.labels %}selected{% endif %}>{{ l|capitalize }}</option>
-                {% endfor %}
-              </select>
+            <div class="gap-form-row">
+              <div class="gap-form-col">
+                <label class="lbl" for="ans-type-{{ g.id }}">Type</label>
+                <select id="ans-type-{{ g.id }}" name="type" class="field field--sm">
+                  <option value="Decision" {% if 'Who owns' not in g.question %}selected{% endif %}>Decision</option>
+                  <option value="Owner" {% if 'Who owns' in g.question %}selected{% endif %}>Owner</option>
+                  <option value="NextAction">Next action</option>
+                  <option value="Risk">Risk</option>
+                  <option value="Dependency">Dependency</option>
+                  <option value="OpenQuestion">Open question</option>
+                </select>
+              </div>
+              <div class="gap-form-col">
+                <label class="lbl" for="ans-label-{{ g.id }}">Clearance label</label>
+                <select id="ans-label-{{ g.id }}" name="label" class="field field--sm">
+                  {% for l in allowed_labels %}
+                  <option value="{{ l }}" {% if l in g.labels %}selected{% endif %}>{{ l|capitalize }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="gap-form-submit">
+                <button type="submit" class="btn btn--primary">Record answer</button>
+              </div>
             </div>
-            <div class="gap-form-submit">
-              <button type="submit" class="btn btn--primary">Record answer</button>
-            </div>
-          </div>
-        </form>
+          </form>
+        </details>
         {% else %}
         <p class="gap-waiting-note">Waiting for leaver or approver to answer.</p>
         {% endif %}

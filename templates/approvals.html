@@ -1,50 +1,64 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 
 {% block title %}Approvals - Baton{% endblock %}
 
 {% block content %}
-<div style="padding-top:var(--s4);max-width:840px">
-  <div style="margin-bottom:var(--s6)">
-    <h1 class="h1">Approvals</h1>
-    <p class="meta" style="margin-top:var(--s1)">Snapshot history of approved handovers.</p>
-  </div>
+<div class="page-shell">
+  <header class="hero-header-compact">
+    <div class="hero-title-row">
+      <h1 class="h1">Approvals</h1>
+      {% if counts.has_run and versions %}
+      <span class="hero-stat-pill num">{{ versions|length }} {{ 'version' if versions|length == 1 else 'versions' }}</span>
+      {% endif %}
+    </div>
+    <p class="hero-subtitle">Snapshot history of approved handovers.</p>
+  </header>
 
   {% if not counts.has_run %}
-  <div class="banner" style="margin-top:var(--s4)">
+  <div class="banner">
     Nothing has been extracted yet. Build the handover from the Sources page.
   </div>
+  {% elif versions %}
+  <div class="approvals-list">
+    {% for v in versions %}
+    <article class="card-surface approval-card {% if v.acknowledgement %}approval-card--acked{% else %}approval-card--pending{% endif %}">
+      <div class="approval-left">
+        <span class="approval-version-pill num">v{{ v.n }}</span>
+        <div class="approval-main">
+          <div class="approval-title-row">
+            <span class="approval-by">Approved by <b>{{ v.approved_by }}</b></span>
+            {% if v.seeded %}
+            <span class="tag">Seeded</span>
+            {% endif %}
+          </div>
+          <div class="approval-meta mono">
+            <span>{{ v.approved_at[:16].replace('T', ' ') ~ ' UTC' if v.approved_at else '' }}</span>
+            <span aria-hidden="true">&middot;</span>
+            <span class="num">{{ v.claim_count }} {{ 'claim' if v.claim_count == 1 else 'claims' }} in snapshot</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="approval-right">
+        {% if v.acknowledgement %}
+        <span class="approval-state-pill approval-state-pill--acked">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Acknowledged by {{ v.acknowledgement.by }}</span>
+        </span>
+        {% else %}
+        <span class="approval-state-pill approval-state-pill--pending">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Pending receipt</span>
+        </span>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
   {% else %}
-  <div style="overflow-x:auto">
-  <table class="tbl">
-    <thead>
-      <tr>
-        <th>Version</th>
-        <th>Approver</th>
-        <th>Time</th>
-        <th class="num">Claims</th>
-        <th>Seeded</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for v in versions %}
-      <tr>
-        <td><b>v{{ v.n }}</b></td>
-        <td>{{ v.approved_by }}</td>
-        <td><span class="mono">{{ v.approved_at[:16].replace('T', ' ') if v.approved_at else '' }}</span></td>
-        <td class="num">{{ v.claim_count }}</td>
-        <td>{{ "Yes" if v.seeded else "No" }}</td>
-        <td>
-          {% if v.acknowledgement %}
-          <span style="color:var(--sourced)">Acknowledged by {{ v.acknowledgement.by }}</span>
-          {% else %}
-          <span class="meta">Pending receipt</span>
-          {% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="card-surface empty-state-surface">
+    <p class="meta-readable">No approved versions yet.</p>
   </div>
   {% endif %}
 </div>

@@ -92,7 +92,10 @@ def test_core_loop(browser):
     page.locator('.tabs a[href*="/gaps"]').click()
     page.wait_for_load_state("networkidle")
 
-    # Find the first gap's answer form and type an answer
+    # Find the first gap's answer form, open its <details> toggle if collapsed, and type an answer
+    first_toggle = page.locator("details.gap-answer-details summary.gap-answer-toggle").first
+    if first_toggle.count() > 0:
+        first_toggle.click()
     answer_box = page.locator("textarea").first
     answer_box.fill("Tanvi Shetty will cover on-call support during the initial pilot phase.")
     page.locator('button:has-text("Record answer")').first.click()

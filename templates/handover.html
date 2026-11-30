@@ -34,38 +34,46 @@
     <!-- Sticky Glass Table of Contents (uses div/nav, never h2/h3, to keep section parsing exact) -->
     <aside class="handover-toc" id="handover-toc" aria-label="Table of contents">
       <div class="toc-label">Contents</div>
-      <nav class="toc-nav">
-        <a href="#sec-owners" class="toc-link active" data-toc-target="sec-owners">
-          <span class="toc-num num">01</span>
-          <span>Who owns what</span>
-        </a>
-        <a href="#sec-risks" class="toc-link" data-toc-target="sec-risks">
-          <span class="toc-num num">02</span>
-          <span>What is at risk</span>
-        </a>
-        <a href="#sec-deps" class="toc-link" data-toc-target="sec-deps">
-          <span class="toc-num num">03</span>
-          <span>What depends on what</span>
-        </a>
-        <a href="#sec-open" class="toc-link" data-toc-target="sec-open">
-          <span class="toc-num num">04</span>
-          <span>What is open</span>
-        </a>
-        <a href="#sec-actions" class="toc-link" data-toc-target="sec-actions">
-          <span class="toc-num num">05</span>
-          <span>What to do first</span>
-        </a>
-        <a href="#sec-decisions" class="toc-link" data-toc-target="sec-decisions">
-          <span class="toc-num num">06</span>
-          <span>Decisions and why</span>
-        </a>
-        {% if sections.history %}
-        <a href="#sec-history" class="toc-link" data-toc-target="sec-history">
-          <span class="toc-num num">07</span>
-          <span>History</span>
-        </a>
-        {% endif %}
-      </nav>
+      <div class="toc-scroll-wrap" id="toc-scroll-wrap">
+        <button type="button" class="toc-scroll-cue toc-scroll-cue--left" id="toc-cue-left" aria-label="Scroll contents left" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <nav class="toc-nav" id="toc-nav">
+          <a href="#sec-owners" class="toc-link active" data-toc-target="sec-owners">
+            <span class="toc-num num">01</span>
+            <span>Who owns what</span>
+          </a>
+          <a href="#sec-risks" class="toc-link" data-toc-target="sec-risks">
+            <span class="toc-num num">02</span>
+            <span>What is at risk</span>
+          </a>
+          <a href="#sec-deps" class="toc-link" data-toc-target="sec-deps">
+            <span class="toc-num num">03</span>
+            <span>What depends on what</span>
+          </a>
+          <a href="#sec-open" class="toc-link" data-toc-target="sec-open">
+            <span class="toc-num num">04</span>
+            <span>What is open</span>
+          </a>
+          <a href="#sec-actions" class="toc-link" data-toc-target="sec-actions">
+            <span class="toc-num num">05</span>
+            <span>What to do first</span>
+          </a>
+          <a href="#sec-decisions" class="toc-link" data-toc-target="sec-decisions">
+            <span class="toc-num num">06</span>
+            <span>Decisions and why</span>
+          </a>
+          {% if sections.history %}
+          <a href="#sec-history" class="toc-link" data-toc-target="sec-history">
+            <span class="toc-num num">07</span>
+            <span>History</span>
+          </a>
+          {% endif %}
+        </nav>
+        <button type="button" class="toc-scroll-cue toc-scroll-cue--right" id="toc-cue-right" aria-label="Scroll contents right" hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
 
       {% if latest_version and latest_version.n > 0 %}
       <div class="toc-exports">
