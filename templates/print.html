@@ -116,6 +116,18 @@
     font: 500 11px/16px var(--mono);
     color: var(--ink-2);
   }
+  .clearance {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 0 5px;
+    border-radius: 3px;
+    border: 1px solid #111318;
+    background: #FFFFFF;
+    color: #111318;
+    font: 600 10px/15px var(--mono);
+    letter-spacing: 0.03em;
+    vertical-align: baseline;
+  }
   .mono { font-family: var(--mono); }
   .print-footer {
     margin-top: 32px;
@@ -132,6 +144,11 @@
 </style>
 </head>
 <body>
+{% macro clearance_labels(labels) -%}
+  {%- for lbl in (labels or []) -%}
+    <span class="clearance">{{ 'HR' if lbl|lower == 'hr' else lbl|capitalize }}</span>
+  {%- endfor -%}
+{%- endmacro %}
 <div class="print-wrap">
   <div class="print-head">
     <div>
@@ -151,6 +168,7 @@
       <p class="item item--{{ item.basis }}">
         {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
         {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+        {{ clearance_labels(item.labels) }}
         {% for c in item.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>
         {% endfor %}
@@ -171,6 +189,7 @@
         {% elif item.basis != 'sourced' %}
         <span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>
         {% endif %}
+        {{ clearance_labels(item.labels) }}
         {% for c in item.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>
         {% endfor %}
@@ -187,6 +206,7 @@
       <p class="item item--{{ item.basis }}">
         {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
         {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+        {{ clearance_labels(item.labels) }}
         {% for c in item.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>
         {% endfor %}
@@ -204,6 +224,7 @@
       <p class="item item--{{ item.basis }}">
         {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
         {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+        {{ clearance_labels(item.labels) }}
         {% for c in item.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>
         {% endfor %}
@@ -212,6 +233,7 @@
       {% for gap in vis_open_gaps %}
       <p class="item item--attested" style="border-left-color:var(--inferred)">
         Open question: {{ gap.question }}
+        {{ clearance_labels(gap.labels) }}
         {% for c in gap.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>
         {% endfor %}
@@ -229,6 +251,7 @@
         {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
         {% if item.due %}{% set ds = (item.due or '')|string|trim %}{% set months = {'01': 'Jan', '02': 'Feb', '03': 'Mar', '04': 'Apr', '05': 'May', '06': 'Jun', '07': 'Jul', '08': 'Aug', '09': 'Sep', '10': 'Oct', '11': 'Nov', '12': 'Dec'} %}<span class="mono" style="font-size:13px;color:var(--ink-2)">Due date: {% if ds|length == 10 and ds[4] == '-' and ds[7] == '-' %}{{ ds[8:10]|int }} {{ months.get(ds[5:7], ds[5:7]) }} {{ ds[:4] }}{% else %}{{ item.due }}{% endif %}</span>{% endif %}
         {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+        {{ clearance_labels(item.labels) }}
         {% for c in item.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>
         {% endfor %}
@@ -245,6 +268,7 @@
       <p class="item item--{{ item.basis }}">
         {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
         {% if item.basis != 'sourced' %}<span class="basis basis--{{ item.basis }}">{{ item.basis|capitalize }}</span>{% endif %}
+        {{ clearance_labels(item.labels) }}
         {% for c in item.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>
         {% endfor %}
@@ -261,6 +285,7 @@
       <p class="item item--{{ item.basis }}" style="color:var(--ink-3)">
         {{ item.decision.edited_text if (item.decision and item.decision.edited_text) else item.text }}
         <span class="meta" style="font-size:12px">(Superseded)</span>
+        {{ clearance_labels(item.labels) }}
         {% for c in item.cites %}
         <span class="cite">{{ c.line_id.replace(':', '·') }}</span>
         {% endfor %}
