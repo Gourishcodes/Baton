@@ -56,6 +56,22 @@ from .access_log import (
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 templates = Jinja2Templates(directory=os.path.join(ROOT, "templates"))
 
+
+def _compute_asset_version() -> str:
+    h = hashlib.sha256()
+    for rel in ("static/baton.css", "static/baton.js", "static/vendor/liquid-glass.js"):
+        p = os.path.join(ROOT, rel)
+        try:
+            with open(p, "rb") as f:
+                h.update(f.read())
+        except OSError:
+            pass
+    return h.hexdigest()[:10]
+
+
+ASSET_V = _compute_asset_version()
+templates.env.globals["asset_v"] = ASSET_V
+
 EXTRACTION_STATUS: dict[int, dict] = {}
 
 
@@ -72,7 +88,7 @@ def not_found_response():
     """Identical 404 body for any missing or hidden item."""
     html = (
         "<!doctype html><html lang=\"en\"><head><title>Not found</title>"
-        "<link rel=\"stylesheet\" href=\"/static/baton.css\"></head><body>"
+        f"<link rel=\"stylesheet\" href=\"/static/baton.css?v={ASSET_V}\"></head><body>"
         "<div class=\"wrap\" style=\"padding-top:var(--s8)\">"
         "<h1 class=\"h1\">Not found</h1>"
         "<p class=\"meta\" style=\"margin-top:var(--s2)\">The requested item does not exist or is outside your clearance.</p>"
@@ -101,10 +117,18 @@ async def lifespan(app: FastAPI):
     yield
 
 
+class RevalidatedStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        resp = await super().get_response(path, scope)
+        if path in ("baton.css", "baton.js", "vendor/liquid-glass.js"):
+            resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return resp
+
+
 app = FastAPI(title="Baton", lifespan=lifespan)
 app.add_middleware(WireCheckMiddleware)
 app.add_middleware(AccessLogMiddleware)
-app.mount("/static", StaticFiles(directory=os.path.join(ROOT, "static")), name="static")
+app.mount("/static", RevalidatedStaticFiles(directory=os.path.join(ROOT, "static")), name="static")
 
 
 @app.exception_handler(AnonymousError)

@@ -13,9 +13,9 @@
     } catch(e) {}
   })();
 </script>
-<link rel="stylesheet" href="/static/baton.css">
+<link rel="stylesheet" href="/static/baton.css?v={{ asset_v | default('3') }}">
 <script type="text/javascript" src="/static/vendor/htmx.min.js"></script>
-<script type="module" src="/static/baton.js"></script>
+<script type="module" src="/static/baton.js?v={{ asset_v | default('3') }}"></script>
 </head>
 <body data-role="{{ role or 'lead' }}">
 <img id="baton-wallpaper" class="baton-wallpaper" src="/static/baton-wallpaper-light.webp" alt="" aria-hidden="true">

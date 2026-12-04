@@ -98,6 +98,18 @@
         {% include "_run_status.html" %}
       </section>
     </div>
+    {% elif principal and principal.is_demo %}
+    <section class="card-surface sources-op-card sources-demo-note" aria-labelledby="upload-demo-heading">
+      <div class="op-card-kicker">Ingest &amp; Extraction</div>
+      <h2 class="h2" id="upload-demo-heading" style="margin-bottom:var(--s2)">Source uploads are disabled in demo mode</h2>
+      <p class="meta-readable" style="margin-bottom:var(--s4)">Demo accounts share this seeded case in read-only mode. To upload UTF-8 <code>.txt</code>, <code>.csv</code>, or <code>.md</code> files (up to 5 sources, 200 KB each) and build your own handover, sign out and create a real account.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:var(--s2)">
+        <form method="post" action="/logout" style="display:inline">
+          <button type="submit" class="btn btn--primary">Sign out &amp; create account</button>
+        </form>
+        <a href="/cases" class="btn btn--quiet">All cases</a>
+      </div>
+    </section>
     {% endif %}
   </div>
 </div>

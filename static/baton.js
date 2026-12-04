@@ -24,7 +24,7 @@ function destroyScope(scopeKey) {
 }
 
 // 1. Batched Wallpaper Alignment Sync (Pattern C)
-function syncAllBackdropCopies() {
+function syncAllBackdropCopies(scrollOnly = false) {
   syncFrame = 0;
   const wp = document.getElementById('baton-wallpaper');
   if (!wp) return;
@@ -34,6 +34,7 @@ function syncAllBackdropCopies() {
   const entries = [];
   for (const s of patternCSurfaces) {
     if (!s.host.isConnected) continue;
+    if (scrollOnly && s.isFixed) continue;
     const lr = s.layer.getBoundingClientRect();
     entries.push({ s, lr });
   }
@@ -50,13 +51,19 @@ function syncAllBackdropCopies() {
   }
 }
 
-function scheduleBackdropSync() {
+let pendingScrollOnly = true;
+function scheduleBackdropSync(scrollOnly = false) {
+  if (!scrollOnly) pendingScrollOnly = false;
   if (syncFrame) return;
-  syncFrame = requestAnimationFrame(syncAllBackdropCopies);
+  syncFrame = requestAnimationFrame(() => {
+    const flag = pendingScrollOnly;
+    pendingScrollOnly = true;
+    syncAllBackdropCopies(flag);
+  });
 }
 
-window.addEventListener('scroll', scheduleBackdropSync, { capture: true, passive: true });
-window.addEventListener('resize', scheduleBackdropSync);
+window.addEventListener('scroll', () => scheduleBackdropSync(true), { capture: true, passive: true });
+window.addEventListener('resize', () => scheduleBackdropSync(false));
 
 // Pattern C: Glass surface with exact aligned copy of #baton-wallpaper
 function mountPatternC(host, opts = {}, scopeKey = 'shell') {
@@ -91,6 +98,7 @@ function mountPatternC(host, opts = {}, scopeKey = 'shell') {
   const glass = createGlass(layer, {
     fit: true,
     clip: true,
+    mapScale: opts.mapScale ?? 1,
     radius: opts.radius ?? 16,
     refraction: opts.refraction ?? 24,
     bezel: opts.bezel ?? 0.35,
@@ -101,13 +109,13 @@ function mountPatternC(host, opts = {}, scopeKey = 'shell') {
     specularWidth: opts.specularWidth ?? 2,
   });
 
-  const surface = { host, layer, copy, lastAlignKey: '' };
+  const surface = { host, layer, copy, lastAlignKey: '', isFixed: !!opts.fixed };
   patternCSurfaces.add(surface);
 
-  const ro = new ResizeObserver(() => scheduleBackdropSync());
+  const ro = new ResizeObserver(() => scheduleBackdropSync(false));
   ro.observe(host);
-  if (!wp.complete) wp.addEventListener('load', scheduleBackdropSync, { once: true });
-  scheduleBackdropSync();
+  if (!wp.complete) wp.addEventListener('load', () => scheduleBackdropSync(false), { once: true });
+  scheduleBackdropSync(false);
 
   const destroy = () => {
     patternCSurfaces.delete(surface);
@@ -174,6 +182,7 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
   const radius = opts.radius ?? 10;
   const glass = createGlass(refract, {
     clip: true,
+    mapScale: opts.mapScale ?? 1,
     refraction: opts.refraction ?? 6,
     bezel: opts.bezel ?? 0.42,
     curvature: opts.curvature ?? 4,
@@ -184,21 +193,25 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
 
   let activeEl = container.querySelector(activeSelector) || items[0];
   const rectOf = (el) => ({
-    x: el.offsetLeft,
-    y: el.offsetTop,
-    w: el.offsetWidth,
-    h: el.offsetHeight,
+    x: Math.round(el.offsetLeft),
+    y: Math.round(el.offsetTop),
+    w: Math.max(4, Math.round(el.offsetWidth)),
+    h: Math.max(4, Math.round(el.offsetHeight)),
   });
 
   let cur = rectOf(activeEl);
-  // Restore previous vertical position on page navigation if stored
-  if (vertical && opts.storageKey) {
+  let targetSize = { w: cur.w, h: cur.h };
+  let startPos = { x: cur.x, y: cur.y };
+
+  // Restore previous pill position on page navigation if stored
+  if (opts.storageKey) {
     try {
       const prev = sessionStorage.getItem(opts.storageKey);
       if (prev) {
         const parsed = JSON.parse(prev);
-        if (typeof parsed.y === 'number' && parsed.h > 0) {
-          cur = { ...cur, y: parsed.y, h: parsed.h };
+        if (typeof parsed.x === 'number' && typeof parsed.y === 'number' && parsed.w > 0 && parsed.h > 0) {
+          startPos = { x: parsed.x, y: parsed.y };
+          cur = { ...cur, x: parsed.x, y: parsed.y };
         }
       }
     } catch (e) {}
@@ -206,56 +219,69 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
 
   let vx = 0;
   let vy = 0;
+  let lastMapW = 0;
+  let lastMapH = 0;
   const render = () => {
-    const stretchX = vertical ? 0 : Math.min(8, Math.abs(vx) * 0.015);
-    const stretchY = vertical ? Math.min(6, Math.abs(vy) * 0.015) : 0;
-    const x = cur.x - stretchX / 2;
-    const y = cur.y - stretchY / 2;
-    const w = Math.max(4, cur.w + stretchX);
-    const h = Math.max(4, cur.h + stretchY);
+    // Keep glass map dimensions fixed to settled target size during motion so liquid-glass.js
+    // moves via x/y only without regenerating PNG displacement maps on every spring frame.
+    const w = targetSize.w;
+    const h = targetSize.h;
     const r = Math.min(radius, w / 2, h / 2);
 
-    glass.update({ x, y, width: w, height: h, radius: r });
+    const glassPatch = { x: cur.x, y: cur.y };
+    if (w !== lastMapW || h !== lastMapH) {
+      lastMapW = w;
+      lastMapH = h;
+      glassPatch.width = w;
+      glassPatch.height = h;
+      glassPatch.radius = r;
+    }
+    glass.update(glassPatch);
+
+    const stretchX = vertical ? 1 : Math.min(1.06, 1 + Math.abs(vx) * 0.00018);
+    const stretchY = vertical ? Math.min(1.06, 1 + Math.abs(vy) * 0.00018) : 1;
     shadow.style.width = `${w}px`;
     shadow.style.height = `${h}px`;
     shadow.style.borderRadius = `${r}px`;
-    shadow.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    shadow.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0) scale(${stretchX.toFixed(3)}, ${stretchY.toFixed(3)})`;
   };
 
-  const springCfg = { stiffness: 480, damping: 32 };
+  const springCfg = { stiffness: 360, damping: 28 };
   const xs = createSpring(cur.x, (v, vel) => { cur.x = v; vx = vel; render(); }, springCfg);
   const ys = createSpring(cur.y, (v, vel) => { cur.y = v; vy = vel; render(); }, springCfg);
-  const ws = createSpring(cur.w, (v) => { cur.w = v; render(); }, springCfg);
-  const hs = createSpring(cur.h, (v) => { cur.h = v; render(); }, springCfg);
 
   const moveTo = (el, immediate = false) => {
     if (!el) return;
     activeEl = el;
     const r = rectOf(el);
     if (!r.w || !r.h) return;
+    targetSize = { w: r.w, h: r.h };
     xs.set(r.x, { immediate });
     ys.set(r.y, { immediate });
-    ws.set(r.w, { immediate });
-    hs.set(r.h, { immediate });
+    render();
   };
 
-  // Start from previous stored nav item and spring to current active item
+  // Start from previous stored pill position and spring smoothly after initial paint
   const targetRect = rectOf(activeEl);
-  if (vertical && opts.storageKey && cur.y !== targetRect.y) {
+  const hasStoredShift = opts.storageKey && (vertical ? startPos.y !== targetRect.y : startPos.x !== targetRect.x);
+  if (hasStoredShift && !reducedMotion.matches) {
+    targetSize = { w: targetRect.w, h: targetRect.h };
     render();
-    requestAnimationFrame(() => moveTo(activeEl, false));
+    requestAnimationFrame(() => requestAnimationFrame(() => moveTo(activeEl, false)));
   } else {
     moveTo(activeEl, true);
   }
 
-  if (vertical && opts.storageKey) {
+  if (opts.storageKey) {
+    const saveCur = () => {
+      try {
+        const r = rectOf(activeEl);
+        sessionStorage.setItem(opts.storageKey, JSON.stringify(r));
+      } catch (e) {}
+    };
     items.forEach((item) => {
-      item.addEventListener('pointerdown', () => {
-        try {
-          const r = rectOf(activeEl);
-          sessionStorage.setItem(opts.storageKey, JSON.stringify({ y: r.y, h: r.h }));
-        } catch (e) {}
-      });
+      item.addEventListener('pointerdown', saveCur);
+      item.addEventListener('click', saveCur);
     });
   }
 
@@ -275,7 +301,7 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
 
   const destroy = () => {
     ro.disconnect();
-    xs.stop(); ys.stop(); ws.stop(); hs.stop();
+    xs.stop(); ys.stop();
     glass.destroy();
     shadow.remove();
     refract.remove();
@@ -857,6 +883,8 @@ function initShellGlass() {
   const sidebar = document.getElementById('sidebar');
   if (sidebar) {
     mountPatternC(sidebar, {
+      fixed: true,
+      mapScale: 1,
       radius: 22,
       refraction: 30,
       bezel: 0.30,
@@ -884,6 +912,8 @@ function initShellGlass() {
   const toolbar = document.getElementById('toolbar');
   if (toolbar) {
     mountPatternC(toolbar, {
+      fixed: true,
+      mapScale: 1,
       radius: 16,
       refraction: 22,
       bezel: 0.85,
@@ -902,12 +932,15 @@ function initShellGlass() {
       refraction: 6,
       bezel: 0.45,
       chroma: 0.16,
+      storageKey: 'baton_prev_persona',
     }, 'shell');
   }
 
   const mobileTabBar = document.getElementById('mobile-tab-bar');
   if (mobileTabBar) {
     mountPatternC(mobileTabBar, {
+      fixed: true,
+      mapScale: 1,
       radius: 16,
       refraction: 22,
       bezel: 0.75,
@@ -922,6 +955,8 @@ function initShellGlass() {
   const handoverToc = document.getElementById('handover-toc');
   if (handoverToc) {
     mountPatternC(handoverToc, {
+      fixed: false,
+      mapScale: 1,
       radius: 16,
       refraction: 20,
       bezel: 0.45,
