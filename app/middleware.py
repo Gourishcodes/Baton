@@ -100,12 +100,21 @@ class WireCheckMiddleware(BaseHTTPMiddleware):
                 # Fail closed: return 500
                 if "text/html" in content_type:
                     error_content = (
-                        "<!doctype html><html lang=\"en\"><head><title>Blocked</title>"
-                        "<link rel=\"stylesheet\" href=\"/static/baton.css\"></head><body>"
-                        "<div class=\"wrap\" style=\"padding-top:var(--s8)\">"
+                        "<!doctype html><html lang=\"en\" class=\"standalone-fallback\"><head>"
+                        "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                        "<title>Blocked &middot; Baton</title>"
+                        "<script>(function(){try{var s=localStorage.getItem('theme')||'system';"
+                        "var d=s==='dark'||(s==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);"
+                        "document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>"
+                        "<link rel=\"stylesheet\" href=\"/static/baton.css\"></head><body class=\"standalone-body\">"
+                        "<img id=\"baton-wallpaper\" class=\"baton-wallpaper\" src=\"/static/baton-wallpaper-light.webp\" alt=\"\" aria-hidden=\"true\">"
+                        "<script>(function(){var w=document.getElementById('baton-wallpaper');"
+                        "if(w&&document.documentElement.getAttribute('data-theme')==='dark')"
+                        "{w.src='/static/baton-wallpaper-dark.webp';}})();</script>"
+                        "<div class=\"wrap\"><div class=\"card-surface auth-card\">"
                         "<h1 class=\"h1\" style=\"margin-bottom:var(--s4)\">Blocked</h1>"
                         "<div class=\"banner\">Blocked: a restricted string reached this response</div>"
-                        "</div></body></html>"
+                        "</div></div></body></html>"
                     )
                     media_type = "text/html"
                 elif "application/json" in content_type:

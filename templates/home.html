@@ -3,20 +3,26 @@
 {% block title %}Baton{% endblock %}
 
 {% block content %}
+<div class="page-shell page-shell--medium">
+  <header class="hero-header-compact">
+    <h1 class="h1">Baton</h1>
+    <p class="hero-subtitle">Structured knowledge handover built for trust, traceability, and clearance boundaries.</p>
+  </header>
 
-<div style="padding-top:var(--s8);max-width:680px">
-  <h1 class="h1" style="margin-bottom:var(--s6)">Baton</h1>
+  <section class="card-surface home-hero-card">
+    <div class="home-pillars">
+      <p class="home-pillar">Every claim shows how we know it.</p>
+      <p class="home-pillar">Anything we do not know, we ask the leaver.</p>
+      <p class="home-pillar">Anyone who should not see it, does not.</p>
+    </div>
 
-  <p style="font-size:16px;line-height:24px;margin:0 0 var(--s2)">Every claim shows how we know it.</p>
-  <p style="font-size:16px;line-height:24px;margin:0 0 var(--s2)">Anything we do not know, we ask the leaver.</p>
-  <p style="font-size:16px;line-height:24px;margin:0 0 var(--s8)">Anyone who should not see it, does not.</p>
-
-  <div style="display:flex;gap:var(--s3);margin-bottom:var(--s8)">
-    <form method="post" action="/demo/open" style="display:inline">
-      <button type="submit" class="btn btn--primary">Open the demo case</button>
-    </form>
-    <a href="/cases" class="btn">Start a new case</a>
-  </div>
+    <div class="home-actions">
+      <form method="post" action="/demo/open" style="display:inline">
+        <button type="submit" class="btn btn--primary">Open the demo case</button>
+      </form>
+      <a href="/cases" class="btn">Start a new case</a>
+    </div>
+  </section>
 
   <div class="banner">
     Synthetic data only. Free-tier models may log inputs. Role switch is for demo evaluation, not authentication.

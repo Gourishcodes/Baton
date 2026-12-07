@@ -967,6 +967,22 @@ function initShellGlass() {
       specularWidth: 1.5,
     }, 'shell');
   }
+
+  const standaloneTopbar = document.getElementById('standalone-topbar');
+  if (standaloneTopbar) {
+    mountPatternC(standaloneTopbar, {
+      fixed: false,
+      mapScale: 1,
+      radius: 16,
+      refraction: 20,
+      bezel: 0.75,
+      curvature: 3.5,
+      chroma: 0.14,
+      blur: 1.5,
+      specular: 0.65,
+      specularWidth: 2,
+    }, 'shell');
+  }
 }
 
 // 5c. Handover Table of Contents Scroll-Spy & Phone Scroll Cues

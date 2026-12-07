@@ -87,12 +87,24 @@ class NoMembershipError(Exception):
 def not_found_response():
     """Identical 404 body for any missing or hidden item."""
     html = (
-        "<!doctype html><html lang=\"en\"><head><title>Not found</title>"
-        f"<link rel=\"stylesheet\" href=\"/static/baton.css?v={ASSET_V}\"></head><body>"
-        "<div class=\"wrap\" style=\"padding-top:var(--s8)\">"
-        "<h1 class=\"h1\">Not found</h1>"
-        "<p class=\"meta\" style=\"margin-top:var(--s2)\">The requested item does not exist or is outside your clearance.</p>"
-        "</div></body></html>"
+        "<!doctype html><html lang=\"en\" class=\"standalone-fallback\"><head>"
+        "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Not found &middot; Baton</title>"
+        "<script>(function(){try{var s=localStorage.getItem('theme')||'system';"
+        "var d=s==='dark'||(s==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);"
+        "document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){}})();</script>"
+        f"<link rel=\"stylesheet\" href=\"/static/baton.css?v={ASSET_V}\">"
+        "</head><body class=\"standalone-body\">"
+        "<img id=\"baton-wallpaper\" class=\"baton-wallpaper\" src=\"/static/baton-wallpaper-light.webp\" alt=\"\" aria-hidden=\"true\">"
+        "<script>(function(){var w=document.getElementById('baton-wallpaper');"
+        "if(w&&document.documentElement.getAttribute('data-theme')==='dark')"
+        "{w.src='/static/baton-wallpaper-dark.webp';}})();</script>"
+        "<div class=\"wrap\">"
+        "<div class=\"card-surface auth-card\">"
+        "<h1 class=\"h1\" style=\"margin-bottom:var(--s2)\">Not found</h1>"
+        "<p class=\"meta-readable\">The requested item does not exist or is outside your clearance.</p>"
+        "<p class=\"meta\" style=\"margin-top:var(--s4)\"><a href=\"/\">Return home</a></p>"
+        "</div></div></body></html>"
     )
     return HTMLResponse(content=html, status_code=404)
 

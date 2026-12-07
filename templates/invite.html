@@ -1,99 +1,80 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Invitation &middot; Baton</title>
-<link rel="stylesheet" href="/static/baton.css?v={{ asset_v | default('3') }}">
-</head>
-<body>
-<div class="wrap" style="max-width:480px;padding-top:var(--s12);padding-bottom:var(--s16)">
-  <a class="wordmark" href="/" style="display:inline-flex;margin-bottom:var(--s6)">
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="margin-right:var(--s2)"><path d="M0 0H14L0 14Z" fill="#151512"/><path d="M13.5 .5V13.5H.5Z" fill="none" stroke="#151512"/></svg>
-    Baton
-  </a>
+{% extends "standalone_base.html" %}
 
-  <h1 class="h1" style="margin-bottom:var(--s4)">Invitation</h1>
+{% block title %}Invitation &middot; Baton{% endblock %}
 
-  {% if error %}
-  <div class="banner" style="margin-bottom:var(--s4);border-color:var(--conflict);color:var(--conflict)">
-    {{ error }}
-  </div>
-  {% endif %}
+{% block content %}
+<header class="hero-header-compact">
+  <h1 class="h1">Invitation</h1>
+  <p class="hero-subtitle">Join this handover case with the assigned role and clearance.</p>
+</header>
 
-  {% if already_member %}
-  <div class="banner" style="margin-bottom:var(--s6)">
-    You are already a member of this case.
-  </div>
+{% if error %}
+<div class="banner auth-error-banner" role="alert">
+  {{ error }}
+</div>
+{% endif %}
+
+{% if already_member %}
+<section class="card-surface auth-card">
+  <p class="meta-readable" style="margin-bottom:var(--s4)">You are already a member of this case.</p>
   <a href="/case/{{ invite.case_id }}/claims" class="btn btn--primary">View case</a>
-  {% elif user %}
-  <div class="banner" style="margin-bottom:var(--s6)">
+</section>
+{% elif user %}
+<section class="card-surface auth-card">
+  <p class="meta-readable" style="margin-bottom:var(--s3)">
     You have been invited to join as <strong>{{ invite.role|capitalize }}</strong> with clearance:
-    <div style="margin-top:var(--s2)">
-      {% for l in invite.labels %}
-      <span class="tag tag--{{ l }}">{{ l }}</span>
-      {% endfor %}
-    </div>
+  </p>
+  <div class="auth-chips" style="margin-bottom:var(--s4)">
+    {% for l in invite.labels %}
+    <span class="tag{% if l in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ l }}</span>
+    {% endfor %}
   </div>
-
-  <p style="margin-bottom:var(--s6);font-size:14px;line-height:22px">
+  <p class="meta-readable" style="margin-bottom:var(--s4)">
     Signed in as <strong>{{ user.name }}</strong> ({{ user.email }}).
   </p>
-
   <form method="post" action="/invite/{{ token }}/accept">
-    <button type="submit" class="btn btn--primary" style="width:100%">Join as {{ invite.role|capitalize }}</button>
+    <button type="submit" class="btn btn--primary auth-submit-btn">Join as {{ invite.role|capitalize }}</button>
   </form>
-  {% else %}
-  <div class="banner" style="margin-bottom:var(--s6)">
-    You have been invited to join as <strong>{{ invite.role|capitalize }}</strong> with clearance:
-    <div style="margin-top:var(--s2)">
-      {% for l in invite.labels %}
-      <span class="tag tag--{{ l }}">{{ l }}</span>
-      {% endfor %}
-    </div>
+</section>
+{% else %}
+<div class="banner auth-notice-banner">
+  You have been invited to join as <strong>{{ invite.role|capitalize }}</strong> with clearance:
+  <div class="auth-chips" style="margin-top:var(--s2)">
+    {% for l in invite.labels %}
+    <span class="tag{% if l in ['finance', 'hr'] %} tag--restricted{% endif %}">{{ l }}</span>
+    {% endfor %}
   </div>
-
-  <div style="margin-bottom:var(--s8)">
-    <h2 class="h2" style="margin-bottom:var(--s3)">Create account</h2>
-    <form method="post" action="/signup">
-      <input type="hidden" name="invite" value="{{ token }}">
-      <label style="display:block;font:500 11px/16px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);margin-bottom:var(--s1)">
-        Full name
-      </label>
-      <input type="text" name="name" required class="field field--sm" style="width:100%;margin-bottom:var(--s3)">
-
-      <label style="display:block;font:500 11px/16px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);margin-bottom:var(--s1)">
-        Email
-      </label>
-      <input type="email" name="email" required class="field field--sm" style="width:100%;margin-bottom:var(--s3)">
-
-      <label style="display:block;font:500 11px/16px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);margin-bottom:var(--s1)">
-        Password (at least 10 characters)
-      </label>
-      <input type="password" name="password" minlength="10" required class="field field--sm" style="width:100%;margin-bottom:var(--s4)">
-
-      <button type="submit" class="btn btn--primary" style="width:100%">Create account & join</button>
-    </form>
-  </div>
-
-  <div style="border-top:1px solid var(--rule);padding-top:var(--s6)">
-    <h2 class="h2" style="margin-bottom:var(--s3)">Or sign in to an existing account</h2>
-    <form method="post" action="/login">
-      <input type="hidden" name="invite" value="{{ token }}">
-      <label style="display:block;font:500 11px/16px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);margin-bottom:var(--s1)">
-        Email
-      </label>
-      <input type="email" name="email" required class="field field--sm" style="width:100%;margin-bottom:var(--s3)">
-
-      <label style="display:block;font:500 11px/16px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);margin-bottom:var(--s1)">
-        Password
-      </label>
-      <input type="password" name="password" required class="field field--sm" style="width:100%;margin-bottom:var(--s4)">
-
-      <button type="submit" class="btn" style="width:100%">Sign in & join</button>
-    </form>
-  </div>
-  {% endif %}
 </div>
-</body>
-</html>
+
+<section class="card-surface auth-card">
+  <h2 class="h2" style="margin-bottom:var(--s3)">Create account</h2>
+  <form method="post" action="/signup">
+    <input type="hidden" name="invite" value="{{ token }}">
+    <label class="auth-field-label" for="inv_signup_name">Full name</label>
+    <input id="inv_signup_name" type="text" name="name" required class="field field--sm auth-input">
+
+    <label class="auth-field-label" for="inv_signup_email">Email</label>
+    <input id="inv_signup_email" type="email" name="email" required class="field field--sm auth-input">
+
+    <label class="auth-field-label" for="inv_signup_password">Password (at least 10 characters)</label>
+    <input id="inv_signup_password" type="password" name="password" minlength="10" required class="field field--sm auth-input auth-input--last">
+
+    <button type="submit" class="btn btn--primary auth-submit-btn">Create account &amp; join</button>
+  </form>
+</section>
+
+<section class="card-surface auth-card">
+  <h2 class="h2" style="margin-bottom:var(--s3)">Or sign in to an existing account</h2>
+  <form method="post" action="/login">
+    <input type="hidden" name="invite" value="{{ token }}">
+    <label class="auth-field-label" for="inv_login_email">Email</label>
+    <input id="inv_login_email" type="email" name="email" required class="field field--sm auth-input">
+
+    <label class="auth-field-label" for="inv_login_password">Password</label>
+    <input id="inv_login_password" type="password" name="password" required class="field field--sm auth-input auth-input--last">
+
+    <button type="submit" class="btn auth-submit-btn">Sign in &amp; join</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

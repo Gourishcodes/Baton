@@ -3064,6 +3064,144 @@ html[data-theme="dark"] .tl-last-day-badge {
   transform: scale(0.97);
 }
 
+/* ---------- Standalone Auth, Invite, Home & Error Pages ---------- */
+html.standalone-fallback {
+  background: var(--paper);
+}
+
+.wrap {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: var(--s12) var(--s4) var(--s16);
+  position: relative;
+  z-index: 2;
+}
+
+.standalone-layout {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--s4) var(--s4) var(--s12);
+}
+
+.standalone-topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  height: var(--toolbar-h);
+  padding: 0 var(--s3);
+  margin-bottom: var(--s6);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-inner-stroke), var(--glass-shadow);
+  overflow: hidden;
+}
+.standalone-topbar:not(.has-lg-glass) {
+  background: var(--glass-base);
+  backdrop-filter: var(--glass-fallback);
+  -webkit-backdrop-filter: var(--glass-fallback);
+}
+.standalone-topbar > :not(.lg-c-stage) {
+  position: relative;
+  z-index: 2;
+}
+
+.auth-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.auth-card,
+.auth-demo-banner,
+.auth-demo-table-card {
+  padding: var(--s4);
+  animation: surfaceRise 240ms var(--spring-snappy) both;
+}
+
+.auth-demo-table-card {
+  padding: 0;
+  overflow: hidden;
+}
+.auth-demo-table-card .tbl .btn {
+  white-space: nowrap;
+}
+
+.auth-field-label {
+  display: block;
+  font: 600 11px/16px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  margin-bottom: var(--s1);
+}
+
+.auth-input {
+  width: 100%;
+  margin-bottom: var(--s3);
+}
+.auth-input--last {
+  margin-bottom: var(--s4);
+}
+
+.auth-submit-btn {
+  width: 100%;
+}
+
+.auth-alt-link {
+  margin: var(--s4) 0 0;
+  text-align: center;
+}
+
+.auth-demo-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
+.auth-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.auth-error-banner {
+  border-color: var(--conflict);
+  color: var(--conflict);
+}
+
+.home-hero-card {
+  padding: var(--s6);
+  margin-bottom: var(--s4);
+  animation: surfaceRise 240ms var(--spring-snappy) both;
+}
+
+.home-pillars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-bottom: var(--s6);
+}
+
+.home-pillar {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 25px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+
 /* ---------- Accessibility Preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -3075,14 +3213,15 @@ html[data-theme="dark"] .tl-last-day-badge {
   .drawer, .type-menu-popover, .account-popover,
   .hero-header-compact, .claim, .gap-card, .conflict-card, .tl-group, .handover-layout,
   .approval-card, .member-card, .trust-verdict-card, .case-card, .sources-table-card,
-  .sources-op-card, .access-card, .gap-answer-form {
+  .sources-op-card, .access-card, .gap-answer-form,
+  .auth-card, .auth-demo-banner, .auth-demo-table-card, .home-hero-card {
     animation: none !important;
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .lg-c-stage, .lg-b-refract { display: none !important; }
-  .glass-sidebar, .glass-toolbar, .drawer, .drawer-header, .drawer-footer,
+  .glass-sidebar, .glass-toolbar, .standalone-topbar, .drawer, .drawer-header, .drawer-footer,
   .card-surface, .handover-toc, .basis-track-glass, .filters-segmented, .mobile-tab-bar, .type-menu-popover, .account-popover, .cmd-panel, .more-panel {
     background: var(--surface) !important;
     backdrop-filter: none !important;
@@ -3091,7 +3230,7 @@ html[data-theme="dark"] .tl-last-day-badge {
 }
 
 @media (prefers-contrast: more) {
-  .glass-sidebar, .glass-toolbar, .drawer, .card-surface, .handover-toc, .basis-track-glass, .filters-segmented,
+  .glass-sidebar, .glass-toolbar, .standalone-topbar, .drawer, .card-surface, .handover-toc, .basis-track-glass, .filters-segmented,
   .mobile-tab-bar, .type-menu-trigger, .type-menu-popover, .account-popover {
     border: 2px solid var(--ink) !important;
   }
