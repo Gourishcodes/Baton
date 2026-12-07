@@ -100,11 +100,11 @@ function mountPatternC(host, opts = {}, scopeKey = 'shell') {
     clip: true,
     mapScale: opts.mapScale ?? 1,
     radius: opts.radius ?? 16,
-    refraction: opts.refraction ?? 24,
+    refraction: opts.refraction ?? 22,
     bezel: opts.bezel ?? 0.35,
     curvature: opts.curvature ?? 4,
-    chroma: opts.chroma ?? 0.14,
-    blur: opts.blur ?? 1.5,
+    chroma: opts.chroma ?? 0,
+    blur: opts.blur ?? 1.0,
     specular: opts.specular ?? 0.62,
     specularWidth: opts.specularWidth ?? 2,
   });
@@ -128,7 +128,7 @@ function mountPatternC(host, opts = {}, scopeKey = 'shell') {
   return destroy;
 }
 
-// Pattern B: Liquid selection indicator with spring motion
+// Pattern B: GPU-composited Liquid selection indicator with spring motion
 function mountPatternB(container, itemSelector, activeSelector, opts = {}, scopeKey = 'shell') {
   if (!container || reducedTransparency.matches) return null;
   const items = Array.from(container.querySelectorAll(itemSelector));
@@ -145,51 +145,11 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
   refract.className = 'lg-b-refract';
   refract.setAttribute('aria-hidden', 'true');
 
-  // Build structural mirror inside .lg-b-refract using non-interactive <span> elements
-  // so Playwright locators and assistive tech only ever see the real native controls underneath
-  const sanitizeClone = (el) => {
-    const isInteractive = el.tagName === 'BUTTON' || el.tagName === 'A';
-    const node = isInteractive ? document.createElement('span') : el.cloneNode(false);
-    if (isInteractive && el.className) node.className = el.className;
-    if (!isInteractive) {
-      node.removeAttribute('id');
-      node.removeAttribute('name');
-      node.removeAttribute('role');
-      node.removeAttribute('aria-checked');
-      node.removeAttribute('aria-current');
-      node.removeAttribute('aria-pressed');
-    }
-    for (const ch of el.childNodes) {
-      if (ch.nodeType === 1) node.appendChild(sanitizeClone(ch));
-      else if (ch.nodeType === 3) node.appendChild(document.createTextNode(ch.textContent));
-    }
-    return node;
-  };
-
-  for (const child of container.children) {
-    if (child.classList.contains('lg-c-stage')) continue;
-    refract.appendChild(sanitizeClone(child));
-  }
-
   container.append(shadow, refract);
   container.classList.add('has-lg-b');
 
   const vertical = !!opts.vertical;
-  if (!vertical && container.scrollWidth > container.clientWidth) {
-    refract.style.width = `${container.scrollWidth}px`;
-    refract.style.right = 'auto';
-  }
   const radius = opts.radius ?? 10;
-  const glass = createGlass(refract, {
-    clip: true,
-    mapScale: opts.mapScale ?? 1,
-    refraction: opts.refraction ?? 6,
-    bezel: opts.bezel ?? 0.42,
-    curvature: opts.curvature ?? 4,
-    chroma: opts.chroma ?? 0.14,
-    specular: opts.specular ?? 0.65,
-    specularWidth: opts.specularWidth ?? 1.5,
-  });
 
   let activeEl = container.querySelector(activeSelector) || items[0];
   const rectOf = (el) => ({
@@ -202,6 +162,25 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
   let cur = rectOf(activeEl);
   let targetSize = { w: cur.w, h: cur.h };
   let startPos = { x: cur.x, y: cur.y };
+
+  // Set initial pill geometry before mounting single-pass liquid glass (never mutating filter.id per frame)
+  const initR = Math.min(radius, cur.w / 2, cur.h / 2);
+  refract.style.width = `${cur.w}px`;
+  refract.style.height = `${cur.h}px`;
+  refract.style.borderRadius = `${initR}px`;
+
+  const glass = createGlass(refract, {
+    fit: true,
+    mapScale: opts.mapScale ?? 1,
+    radius: initR,
+    refraction: opts.refraction ?? 7,
+    bezel: opts.bezel ?? 0.45,
+    curvature: opts.curvature ?? 4,
+    chroma: 0,
+    blur: 0,
+    specular: opts.specular ?? 0.65,
+    specularWidth: opts.specularWidth ?? 1.5,
+  });
 
   // Restore previous pill position on page navigation if stored
   if (opts.storageKey) {
@@ -219,31 +198,34 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
 
   let vx = 0;
   let vy = 0;
-  let lastMapW = 0;
-  let lastMapH = 0;
+  let lastBoxW = cur.w;
+  let lastBoxH = cur.h;
   const render = () => {
-    // Keep glass map dimensions fixed to settled target size during motion so liquid-glass.js
-    // moves via x/y only without regenerating PNG displacement maps on every spring frame.
     const w = targetSize.w;
     const h = targetSize.h;
     const r = Math.min(radius, w / 2, h / 2);
 
-    const glassPatch = { x: cur.x, y: cur.y };
-    if (w !== lastMapW || h !== lastMapH) {
-      lastMapW = w;
-      lastMapH = h;
-      glassPatch.width = w;
-      glassPatch.height = h;
-      glassPatch.radius = r;
+    if (w !== lastBoxW || h !== lastBoxH) {
+      lastBoxW = w;
+      lastBoxH = h;
+      refract.style.width = `${w}px`;
+      refract.style.height = `${h}px`;
+      refract.style.borderRadius = `${r}px`;
+      shadow.style.width = `${w}px`;
+      shadow.style.height = `${h}px`;
+      shadow.style.borderRadius = `${r}px`;
+      glass.update({ radius: r });
+    } else if (!shadow.style.width) {
+      shadow.style.width = `${w}px`;
+      shadow.style.height = `${h}px`;
+      shadow.style.borderRadius = `${r}px`;
     }
-    glass.update(glassPatch);
 
     const stretchX = vertical ? 1 : Math.min(1.06, 1 + Math.abs(vx) * 0.00018);
     const stretchY = vertical ? Math.min(1.06, 1 + Math.abs(vy) * 0.00018) : 1;
-    shadow.style.width = `${w}px`;
-    shadow.style.height = `${h}px`;
-    shadow.style.borderRadius = `${r}px`;
-    shadow.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0) scale(${stretchX.toFixed(3)}, ${stretchY.toFixed(3)})`;
+    const tx = `translate3d(${cur.x.toFixed(1)}px, ${cur.y.toFixed(1)}px, 0) scale(${stretchX.toFixed(3)}, ${stretchY.toFixed(3)})`;
+    refract.style.transform = tx;
+    shadow.style.transform = tx;
   };
 
   const springCfg = { stiffness: 360, damping: 28 };
@@ -286,15 +268,6 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
   }
 
   const ro = new ResizeObserver(() => {
-    if (!vertical) {
-      if (container.scrollWidth > container.clientWidth) {
-        refract.style.width = `${container.scrollWidth}px`;
-        refract.style.right = 'auto';
-      } else {
-        refract.style.width = '';
-        refract.style.right = '';
-      }
-    }
     moveTo(activeEl, true);
   });
   ro.observe(container);
@@ -592,12 +565,12 @@ function initClaimsControls() {
   if (basisBar && !basisBar.dataset.bound) {
     basisBar.dataset.bound = '1';
     if (basisTrackGlass) {
-      mountPatternC(basisTrackGlass, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0.12, blur: 1.2, specular: 0.58 }, 'claims-controls');
+      mountPatternC(basisTrackGlass, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0, blur: 1.0, specular: 0.58 }, 'claims-controls');
       basisBar.style.background = 'transparent';
     } else {
-      mountPatternC(basisBar, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0.12, blur: 1.2, specular: 0.58 }, 'claims-controls');
+      mountPatternC(basisTrackGlass || basisBar, { radius: 12, refraction: 18, bezel: 0.65, curvature: 3.5, chroma: 0, blur: 1.0, specular: 0.58 }, 'claims-controls');
     }
-    basisPillCtrl = mountPatternB(basisBar, '.basis-btn', '.basis-btn.active', { radius: 9, refraction: 7, bezel: 0.42, chroma: 0.16 }, 'claims-controls');
+    basisPillCtrl = mountPatternB(basisBar, '.basis-btn', '.basis-btn.active', { radius: 9, refraction: 7, bezel: 0.42, chroma: 0 }, 'claims-controls');
 
     // Scroll cues for phone horizontal scroll
     const cueLeft = document.getElementById('basis-cue-left');
@@ -734,11 +707,9 @@ function initDrawerInteractions() {
   const drawer = document.getElementById('drawer');
   if (!drawer || !drawer.querySelector('.drawer-header, header')) return;
 
-  // Apply Pattern D glass ONLY to header and footer (body stays >=96% opaque)
+  // Drawer header & footer use GPU-accelerated CSS backdrop-filter (--glass-fallback)
+  // so scrolling long source files inside #drawer runs at 60/120fps without SVG backdrop stalls.
   const header = drawer.querySelector('.drawer-header') || drawer.querySelector('header');
-  const footer = drawer.querySelector('.drawer-footer') || drawer.querySelector('footer');
-  if (header) mountPatternD(header, { radius: 0, refraction: 16, bezel: 0.7, blur: 6, specular: 0.45 }, 'drawer');
-  if (footer) mountPatternD(footer, { radius: 0, refraction: 16, bezel: 0.7, blur: 6, specular: 0.45 }, 'drawer');
 
   // Anchor opening transform-origin near the clicked citation if available
   if (lastCiteRect && !reducedMotion.matches) {
@@ -886,12 +857,12 @@ function initShellGlass() {
       fixed: true,
       mapScale: 1,
       radius: 22,
-      refraction: 30,
+      refraction: 26,
       bezel: 0.30,
       curvature: 4,
-      chroma: 0.16,
-      blur: 1.5,
-      specular: 0.72,
+      chroma: 0,
+      blur: 1.0,
+      specular: 0.70,
       specularWidth: 2,
     }, 'shell');
   }
@@ -903,7 +874,7 @@ function initShellGlass() {
       radius: 12,
       refraction: 8,
       bezel: 0.45,
-      chroma: 0.14,
+      chroma: 0,
       specular: 0.65,
       storageKey: 'baton_prev_nav',
     }, 'shell');
@@ -915,11 +886,11 @@ function initShellGlass() {
       fixed: true,
       mapScale: 1,
       radius: 16,
-      refraction: 22,
+      refraction: 20,
       bezel: 0.85,
       curvature: 3,
-      chroma: 0.14,
-      blur: 1.5,
+      chroma: 0,
+      blur: 1.0,
       specular: 0.65,
       specularWidth: 2,
     }, 'shell');
@@ -931,7 +902,7 @@ function initShellGlass() {
       radius: 6,
       refraction: 6,
       bezel: 0.45,
-      chroma: 0.16,
+      chroma: 0,
       storageKey: 'baton_prev_persona',
     }, 'shell');
   }
@@ -942,11 +913,11 @@ function initShellGlass() {
       fixed: true,
       mapScale: 1,
       radius: 16,
-      refraction: 22,
+      refraction: 20,
       bezel: 0.75,
       curvature: 3.5,
-      chroma: 0.14,
-      blur: 1.5,
+      chroma: 0,
+      blur: 1.0,
       specular: 0.65,
       specularWidth: 2,
     }, 'shell');
@@ -958,11 +929,11 @@ function initShellGlass() {
       fixed: false,
       mapScale: 1,
       radius: 16,
-      refraction: 20,
+      refraction: 18,
       bezel: 0.45,
       curvature: 3.5,
-      chroma: 0.12,
-      blur: 1.4,
+      chroma: 0,
+      blur: 0.9,
       specular: 0.56,
       specularWidth: 1.5,
     }, 'shell');
@@ -974,11 +945,11 @@ function initShellGlass() {
       fixed: false,
       mapScale: 1,
       radius: 16,
-      refraction: 20,
+      refraction: 18,
       bezel: 0.75,
       curvature: 3.5,
-      chroma: 0.14,
-      blur: 1.5,
+      chroma: 0,
+      blur: 1.0,
       specular: 0.65,
       specularWidth: 2,
     }, 'shell');

@@ -282,6 +282,7 @@ button {
   border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
+  contain: layout style paint;
   z-index: 0;
 }
 .lg-c-layer {
@@ -301,6 +302,7 @@ button {
   object-fit: cover;
   object-position: center center;
   pointer-events: none;
+  will-change: transform;
 }
 .lg-c-tint {
   position: absolute;
@@ -317,14 +319,19 @@ button {
   background: var(--pill-bg);
   box-shadow: inset 0 1px 0 var(--glass-rim), 0 2px 8px -1px rgba(0, 0, 0, 0.14);
   pointer-events: none;
+  transform-origin: center center;
+  will-change: transform;
   z-index: 1;
 }
 .lg-b-refract {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
   background: var(--pill-bg);
   pointer-events: none;
-  z-index: 3;
+  transform-origin: center center;
+  will-change: transform;
+  z-index: 1;
 }
 
 /* ---------- App Shell Layout ---------- */
@@ -444,8 +451,7 @@ button {
   background: var(--surface-elevated);
   box-shadow: inset 0 1px 0 var(--glass-rim), 0 2px 8px -2px rgba(0, 0, 0, 0.1);
 }
-.nav-item a,
-.sidebar-nav .lg-b-refract .nav-item > span {
+.nav-item a {
   display: flex;
   align-items: center;
   flex: 1;
@@ -464,21 +470,6 @@ button {
   color: var(--ink-2);
 }
 .nav-item.active .num { color: var(--ink); }
-
-/* Pattern B copy inside sidebar nav */
-.sidebar-nav .lg-b-refract {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.sidebar-nav .lg-b-refract .nav-item,
-.sidebar-nav .lg-b-refract .nav-group-label {
-  color: var(--ink);
-}
-.sidebar-nav .lg-b-refract .nav-item.active {
-  font-weight: 600;
-}
-.sidebar-nav .lg-b-refract .nav-item .num { color: var(--ink); }
 
 /* Viewport & Canvas */
 .app-viewport {
@@ -586,8 +577,7 @@ button {
   padding: 2px;
   position: relative;
 }
-.persona-switch button,
-.persona-switch .lg-b-refract > span {
+.persona-switch button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -611,12 +601,6 @@ button {
   font-weight: 600;
   box-shadow: 0 2px 6px -1px rgba(0, 0, 0, 0.12);
 }
-.persona-switch .lg-b-refract {
-  display: flex;
-  padding: 2px;
-  border-radius: var(--radius-sm);
-}
-.persona-switch .lg-b-refract > span { color: var(--ink); }
 
 /* Theme Toggle */
 .theme-toggle {
@@ -902,15 +886,6 @@ html:not([data-theme="dark"]) .theme-toggle .moon-icon { display: block; }
   box-shadow: inset 0 1px 0 var(--glass-rim), 0 2px 8px -1px rgba(0, 0, 0, 0.12);
 }
 
-.filters-segmented .lg-b-refract {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-md);
-}
-.filters-segmented .lg-b-refract .basis-btn { color: var(--ink); }
-.filters-segmented .lg-b-refract .basis-btn .num { color: var(--ink); }
-
 /* Compact Type Filter Dropdown & Needs Review Pill */
 .compact-filters {
   display: flex;
@@ -1034,7 +1009,7 @@ html:not([data-theme="dark"]) .theme-toggle .moon-icon { display: block; }
   border: 1px solid var(--rule);
   box-shadow: inset 0 1px 0 var(--glass-rim), 0 4px 16px -2px rgba(0, 0, 0, 0.05);
   border-radius: var(--radius-card);
-  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+  transition: transform 160ms var(--spring-snappy), border-color 140ms ease;
 }
 
 .claim {
@@ -2833,8 +2808,7 @@ html[data-theme="dark"] .tl-last-day-badge {
   .casename { font-size: 12px; }
   .toolbar-center { display: none; }
   .toolbar-end { flex-shrink: 0; gap: 4px; }
-  .persona-switch button,
-  .persona-switch .lg-b-refract > span { padding: 0 7px; font-size: 11px; height: 26px; }
+  .persona-switch button { padding: 0 7px; font-size: 11px; height: 26px; }
   .theme-toggle { width: 28px; height: 28px; }
   .account-trigger { width: 28px; height: 28px; padding: 0; justify-content: center; }
   .account-trigger-name, .account-trigger-chev { display: none; }
@@ -2986,7 +2960,7 @@ html[data-theme="dark"] .tl-last-day-badge {
 @keyframes surfaceRise {
   from {
     opacity: 0.01;
-    transform: translate3d(0, 7px, 0);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
@@ -3006,19 +2980,19 @@ html[data-theme="dark"] .tl-last-day-badge {
 }
 
 .hero-header-compact,
-.claim,
-.gap-card,
-.conflict-card,
-.tl-group,
 .handover-layout,
-.approval-card,
-.member-card,
-.trust-verdict-card,
-.case-card,
 .sources-table-card,
 .sources-op-card,
-.access-card {
-  animation: surfaceRise 240ms var(--spring-snappy) both;
+.access-card,
+.ledger .claim:nth-child(-n+4),
+.gaps-list .gap-card:nth-child(-n+4),
+.approvals-list .approval-card:nth-child(-n+4),
+.members-list .member-card:nth-child(-n+4),
+.cases-grid .case-card:nth-child(-n+4),
+.conflicts-list .conflict-card:nth-child(-n+3),
+.tl-timeline .tl-group:nth-child(-n+4),
+.trust-verdict-grid .trust-verdict-card {
+  animation: surfaceRise 220ms var(--spring-snappy) both;
 }
 
 .ledger .claim:nth-child(2),
@@ -3026,7 +3000,7 @@ html[data-theme="dark"] .tl-last-day-badge {
 .approvals-list .approval-card:nth-child(2),
 .members-list .member-card:nth-child(2),
 .cases-grid .case-card:nth-child(2) {
-  animation-delay: 28ms;
+  animation-delay: 24ms;
 }
 
 .ledger .claim:nth-child(3),
@@ -3034,15 +3008,15 @@ html[data-theme="dark"] .tl-last-day-badge {
 .approvals-list .approval-card:nth-child(3),
 .members-list .member-card:nth-child(3),
 .cases-grid .case-card:nth-child(3) {
-  animation-delay: 52ms;
+  animation-delay: 44ms;
 }
 
-.ledger .claim:nth-child(n+4),
-.gaps-list .gap-card:nth-child(n+4),
-.approvals-list .approval-card:nth-child(n+4),
-.members-list .member-card:nth-child(n+4),
-.cases-grid .case-card:nth-child(n+4) {
-  animation-delay: 72ms;
+.ledger .claim:nth-child(4),
+.gaps-list .gap-card:nth-child(4),
+.approvals-list .approval-card:nth-child(4),
+.members-list .member-card:nth-child(4),
+.cases-grid .case-card:nth-child(4) {
+  animation-delay: 64ms;
 }
 
 .gap-answer-details[open] .gap-answer-form {
@@ -3055,7 +3029,7 @@ html[data-theme="dark"] .tl-last-day-badge {
 .trust-verdict-card:hover,
 .case-card:hover {
   transform: translate3d(0, -1px, 0);
-  box-shadow: inset 0 1px 0 var(--glass-rim), 0 10px 26px -6px rgba(0, 0, 0, 0.12);
+  border-color: var(--glass-border);
 }
 
 .gap-answer-toggle:active,
