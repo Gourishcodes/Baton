@@ -103,7 +103,10 @@ def not_found_response():
         "<div class=\"card-surface auth-card\">"
         "<h1 class=\"h1\" style=\"margin-bottom:var(--s2)\">Not found</h1>"
         "<p class=\"meta-readable\">The requested item does not exist or is outside your clearance.</p>"
-        "<p class=\"meta\" style=\"margin-top:var(--s4)\"><a href=\"/\">Return home</a></p>"
+        "<div style=\"display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)\">"
+        "<a href=\"/cases\" class=\"btn btn--primary\">Your cases</a>"
+        "<a href=\"/\" class=\"btn\">Return home</a>"
+        "</div>"
         "</div></div></body></html>"
     )
     return HTMLResponse(content=html, status_code=404)
