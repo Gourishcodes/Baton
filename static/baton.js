@@ -1,5 +1,15 @@
-// Baton Liquid Glass Client Layer
-import { createGlass, createSpring, reducedMotion } from './vendor/liquid-glass.js';
+// Baton Liquid Glass Client Layer + 240Hz Spring Physics
+import { createGlass, reducedMotion } from './vendor/liquid-glass.js';
+import {
+  installMotion,
+  animate,
+  settled,
+  SPRING,
+  DampedSpring,
+  isMotionReduced,
+} from './motion.js';
+
+installMotion();
 
 const reducedTransparency =
   typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-transparency: reduce)') : { matches: false };
@@ -221,16 +231,46 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
       shadow.style.borderRadius = `${r}px`;
     }
 
-    const stretchX = vertical ? 1 : Math.min(1.06, 1 + Math.abs(vx) * 0.00018);
-    const stretchY = vertical ? Math.min(1.06, 1 + Math.abs(vy) * 0.00018) : 1;
+    const stretchX = vertical ? 1 : Math.min(1.06, 1 + Math.abs(xs.velocity) * 0.00018);
+    const stretchY = vertical ? Math.min(1.06, 1 + Math.abs(ys.velocity) * 0.00018) : 1;
     const tx = `translate3d(${cur.x.toFixed(1)}px, ${cur.y.toFixed(1)}px, 0) scale(${stretchX.toFixed(3)}, ${stretchY.toFixed(3)})`;
     refract.style.transform = tx;
     shadow.style.transform = tx;
   };
 
-  const springCfg = { stiffness: 360, damping: 28 };
-  const xs = createSpring(cur.x, (v, vel) => { cur.x = v; vx = vel; render(); }, springCfg);
-  const ys = createSpring(cur.y, (v, vel) => { cur.y = v; vy = vel; render(); }, springCfg);
+  const stiffness = opts.stiffness ?? 340;
+  const dampingRatio = opts.dampingRatio ?? 0.86;
+  const xs = new DampedSpring(cur.x, stiffness, dampingRatio);
+  const ys = new DampedSpring(cur.y, stiffness, dampingRatio);
+  let rafId = 0;
+  let lastTick = 0;
+
+  const stopSpringLoop = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    lastTick = 0;
+  };
+
+  const tick = (now) => {
+    rafId = 0;
+    const dt = lastTick ? (now - lastTick) / 1000 : 1 / 120;
+    lastTick = now;
+    cur.x = xs.step(dt);
+    cur.y = ys.step(dt);
+    render();
+    if (!xs.isAtRest(0.05) || !ys.isAtRest(0.05)) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      xs.snap(xs.target);
+      ys.snap(ys.target);
+      cur.x = xs.target;
+      cur.y = ys.target;
+      lastTick = 0;
+      render();
+    }
+  };
 
   const moveTo = (el, immediate = false) => {
     if (!el) return;
@@ -238,15 +278,27 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
     const r = rectOf(el);
     if (!r.w || !r.h) return;
     targetSize = { w: r.w, h: r.h };
-    xs.set(r.x, { immediate });
-    ys.set(r.y, { immediate });
-    render();
+    if (immediate || isMotionReduced()) {
+      stopSpringLoop();
+      xs.snap(r.x);
+      ys.snap(r.y);
+      cur.x = r.x;
+      cur.y = r.y;
+      render();
+      return;
+    }
+    xs.setTarget(r.x);
+    ys.setTarget(r.y);
+    if (!rafId) {
+      lastTick = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
   };
 
   // Start from previous stored pill position and spring smoothly after initial paint
   const targetRect = rectOf(activeEl);
   const hasStoredShift = opts.storageKey && (vertical ? startPos.y !== targetRect.y : startPos.x !== targetRect.x);
-  if (hasStoredShift && !reducedMotion.matches) {
+  if (hasStoredShift && !isMotionReduced()) {
     targetSize = { w: targetRect.w, h: targetRect.h };
     render();
     requestAnimationFrame(() => requestAnimationFrame(() => moveTo(activeEl, false)));
@@ -274,7 +326,7 @@ function mountPatternB(container, itemSelector, activeSelector, opts = {}, scope
 
   const destroy = () => {
     ro.disconnect();
-    xs.stop(); ys.stop();
+    stopSpringLoop();
     glass.destroy();
     shadow.remove();
     refract.remove();
@@ -443,6 +495,17 @@ function initCommandPalette() {
     if (input) input.value = '';
     renderList('');
     dialog.showModal();
+    const panel = dialog.querySelector('.cmd-panel');
+    if (panel) {
+      animate(
+        panel,
+        [
+          { opacity: 0, transform: 'translate3d(0, 10px, 0) scale(0.97)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 360, easing: SPRING.pop },
+      );
+    }
     input?.focus();
   }
 
@@ -509,6 +572,17 @@ function initMobileMore() {
       linksEl.appendChild(link);
     });
     dialog.showModal();
+    const panel = dialog.querySelector('.more-panel');
+    if (panel) {
+      animate(
+        panel,
+        [
+          { opacity: 0, transform: 'translate3d(0, 16px, 0)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 420, easing: SPRING.standard },
+      );
+    }
   });
 
   closeBtn?.addEventListener('click', () => dialog.close());
@@ -651,6 +725,16 @@ function initClaimsControls() {
       const willOpen = popover.hidden;
       popover.hidden = !willOpen;
       trigger.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) {
+        animate(
+          popover,
+          [
+            { opacity: 0, transform: 'translate3d(0, -6px, 0) scale(0.96)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 320, easing: SPRING.pop },
+        );
+      }
     });
 
     popover.addEventListener('click', (e) => {
@@ -762,22 +846,24 @@ function initDrawerInteractions() {
       const endDrag = () => {
         if (!isDragging) return;
         isDragging = false;
+        const snapBack = () => {
+          const from = drawer.style.transform || 'none';
+          drawer.style.transform = '';
+          const anim = animate(
+            drawer,
+            [{ transform: from }, { transform: 'none' }],
+            { duration: 400, easing: SPRING.standard },
+          );
+          settled(anim).then(() => { drawer.style.transform = ''; });
+        };
         if (window.innerWidth <= 899) {
           const dy = currentY - startY;
           if (dy > 110 || velocityY > 0.5) closeDrawer();
-          else {
-            drawer.style.transition = 'transform 200ms ease';
-            drawer.style.transform = '';
-            setTimeout(() => { drawer.style.transition = ''; }, 200);
-          }
+          else snapBack();
         } else {
           const dx = currentX - startX;
           if (dx > 100 || velocityX > 0.5) closeDrawer();
-          else {
-            drawer.style.transition = 'transform 200ms ease';
-            drawer.style.transform = '';
-            setTimeout(() => { drawer.style.transition = ''; }, 200);
-          }
+          else snapBack();
         }
       };
 
@@ -1038,6 +1124,16 @@ function initAccountMenu() {
     const willOpen = popover.hidden;
     popover.hidden = !willOpen;
     btn.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) {
+      animate(
+        popover,
+        [
+          { opacity: 0, transform: 'translate3d(0, -6px, 0) scale(0.96)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 320, easing: SPRING.pop },
+      );
+    }
   });
 
   document.addEventListener('click', (e) => {
@@ -1049,6 +1145,7 @@ function initAccountMenu() {
 }
 
 function setupAll() {
+  installMotion();
   initThemeController();
   initCommandPalette();
   initAccountMenu();

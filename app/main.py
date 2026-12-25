@@ -59,7 +59,7 @@ templates = Jinja2Templates(directory=os.path.join(ROOT, "templates"))
 
 def _compute_asset_version() -> str:
     h = hashlib.sha256()
-    for rel in ("static/baton.css", "static/baton.js", "static/vendor/liquid-glass.js"):
+    for rel in ("static/baton.css", "static/baton.js", "static/motion.js", "static/vendor/liquid-glass.js"):
         p = os.path.join(ROOT, rel)
         try:
             with open(p, "rb") as f:
@@ -135,7 +135,7 @@ async def lifespan(app: FastAPI):
 class RevalidatedStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):
         resp = await super().get_response(path, scope)
-        if path in ("baton.css", "baton.js", "vendor/liquid-glass.js"):
+        if path in ("baton.css", "baton.js", "motion.js", "vendor/liquid-glass.js"):
             resp.headers["Cache-Control"] = "no-cache, must-revalidate"
         return resp
 
